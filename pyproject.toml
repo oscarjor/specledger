@@ -1,0 +1,100 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "specledger"
+version = "0.1.0"
+description = "Anti-specification-satisficing and semi-formal proof ledger harness for AI coding agents."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [{ name = "Oscar Jor" }]
+keywords = [
+    "ai-agents",
+    "claude-code",
+    "cursor",
+    "codex",
+    "mcp",
+    "specification-satisficing",
+    "static-analysis",
+    "verification",
+    "code-review",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = [
+    "pydantic>=2.6,<3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.6",
+    "mypy>=1.10",
+    "build>=1.2",
+    "twine>=5.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/oscarjor/specledger"
+Repository = "https://github.com/oscarjor/specledger"
+Issues = "https://github.com/oscarjor/specledger/issues"
+Documentation = "https://github.com/oscarjor/specledger#readme"
+
+[project.scripts]
+specledger = "specledger.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/specledger"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"packs" = "specledger/packs/data"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/packs",
+    "/tests",
+    "/docs",
+    "/assets",
+    "/action.yml",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/CONTRIBUTING.md",
+    "/pyproject.toml",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
