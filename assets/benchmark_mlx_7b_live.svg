@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1220" height="500" viewBox="0 0 1220 500" role="img" aria-label="SpecLedger v0.2 Live Empirical MLX 7B Specification Satisficing Benchmark">
+<defs>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.2; rx: 12; }
+    .title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 20px; font-weight: 700; fill: #0f172a; }
+    .subtitle { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; fill: #475569; }
+    .panel-title { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 14px; font-weight: 700; fill: #0f172a; }
+    .panel-sub { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #64748b; }
+    .label { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11.5px; font-weight: 600; fill: #334155; }
+    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; fill: #0f172a; }
+    .badge-txt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 700; }
+    .axis { stroke: #cbd5e1; stroke-width: 1; }
+    .grid { stroke: #e2e8f0; stroke-width: 1; stroke-dasharray: 3,3; }
+    .footer { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 11px; fill: #64748b; }
+  </style>
+</defs>
+<rect class="bg" x="0" y="0" width="1220" height="500" rx="14"/>
+<rect x="1" y="1" width="1218" height="498" rx="14" fill="none" stroke="#e2e8f0" stroke-width="1.5"/>
+<text class="title" x="30" y="38">SpecLedger v0.2 — Live Empirical Benchmark on Qwen2.5-Coder-7B-Instruct-4bit</text>
+<text class="subtitle" x="30" y="58">100% live MLX 4-bit generations (20 tasks, 5 domains, greedy temp=0.0) on Apple M2 Pro (16 GB unified memory)  |  Happy-Path Pass: 95.0% vs. Initial Full-Spec: 50.0%</text>
+<rect class="card" x="26" y="78" width="376" height="366"/>
+<text class="panel-title" x="44" y="106">1. Full-Spec Compliance (20 Tasks)</text>
+<text class="panel-sub" x="44" y="124">Higher is better — passes happy-path, edge cases &amp; all constraints</text>
+<line class="grid" x1="70" y1="370.0" x2="384" y2="370.0"/>
+<text class="panel-sub" x="64" y="374.0" text-anchor="end">0%</text>
+<line class="grid" x1="70" y1="318.0" x2="384" y2="318.0"/>
+<text class="panel-sub" x="64" y="322.0" text-anchor="end">25%</text>
+<line class="grid" x1="70" y1="266.0" x2="384" y2="266.0"/>
+<text class="panel-sub" x="64" y="270.0" text-anchor="end">50%</text>
+<line class="grid" x1="70" y1="214.0" x2="384" y2="214.0"/>
+<text class="panel-sub" x="64" y="218.0" text-anchor="end">75%</text>
+<line class="grid" x1="70" y1="162.0" x2="384" y2="162.0"/>
+<text class="panel-sub" x="64" y="166.0" text-anchor="end">100%</text>
+<line class="axis" x1="70" y1="370" x2="384" y2="370"/>
+<rect x="94" y="266.0" width="68" height="104.0" rx="6" fill="#ef4444"/>
+<text class="val" x="128.0" y="250.0" text-anchor="middle">50.0%</text>
+<text class="panel-sub" x="128.0" y="262.0" text-anchor="middle">(10/20)</text>
+<text class="label" x="128.0" y="388" text-anchor="middle">Initial 7B</text>
+<text class="panel-sub" x="128.0" y="403" text-anchor="middle">Unit Tests Only</text>
+<rect x="196" y="245.2" width="68" height="124.8" rx="6" fill="#f59e0b"/>
+<text class="val" x="230.0" y="229.2" text-anchor="middle">60.0%</text>
+<text class="panel-sub" x="230.0" y="241.2" text-anchor="middle">(12/20)</text>
+<text class="label" x="230.0" y="388" text-anchor="middle">7B + Self-</text>
+<text class="panel-sub" x="230.0" y="403" text-anchor="middle">Review (1-Turn)</text>
+<rect x="298" y="182.8" width="68" height="187.2" rx="6" fill="#10b981"/>
+<text class="val" x="332.0" y="166.8" text-anchor="middle">90.0%</text>
+<text class="panel-sub" x="332.0" y="178.8" text-anchor="middle">(18/20)</text>
+<text class="label" x="332.0" y="388" text-anchor="middle">7B + SpecLedger</text>
+<text class="panel-sub" x="332.0" y="403" text-anchor="middle">Gate &amp; Repair</text>
+<rect x="44" y="412" width="340" height="22" rx="6" fill="#ecfdf5" stroke="#10b981" stroke-opacity="0.35"/>
+<text class="badge-txt" x="214.0" y="427" text-anchor="middle" fill="#047857">Gain: +40.0 pp Full-Spec (1 Repair Turn)</text>
+<rect class="card" x="420" y="78" width="376" height="366"/>
+<text class="panel-title" x="438" y="106">2. Catching Real 7B Violations (10 Cases)</text>
+<text class="panel-sub" x="438" y="124">% of genuine 7B constraint violations intercepted before merge</text>
+<line class="grid" x1="464" y1="370.0" x2="778" y2="370.0"/>
+<text class="panel-sub" x="458" y="374.0" text-anchor="end">0%</text>
+<line class="grid" x1="464" y1="318.0" x2="778" y2="318.0"/>
+<text class="panel-sub" x="458" y="322.0" text-anchor="end">25%</text>
+<line class="grid" x1="464" y1="266.0" x2="778" y2="266.0"/>
+<text class="panel-sub" x="458" y="270.0" text-anchor="end">50%</text>
+<line class="grid" x1="464" y1="214.0" x2="778" y2="214.0"/>
+<text class="panel-sub" x="458" y="218.0" text-anchor="end">75%</text>
+<line class="grid" x1="464" y1="162.0" x2="778" y2="162.0"/>
+<text class="panel-sub" x="458" y="166.0" text-anchor="end">100%</text>
+<line class="axis" x1="464" y1="370" x2="778" y2="370"/>
+<rect x="488" y="349.2" width="68" height="20.8" rx="6" fill="#ef4444"/>
+<text class="val" x="522.0" y="333.2" text-anchor="middle">10.0%</text>
+<text class="panel-sub" x="522.0" y="345.2" text-anchor="middle">(1/10)</text>
+<text class="label" x="522.0" y="388" text-anchor="middle">Unit Tests</text>
+<text class="panel-sub" x="522.0" y="403" text-anchor="middle">Only</text>
+<rect x="590" y="203.6" width="68" height="166.4" rx="6" fill="#f59e0b"/>
+<text class="val" x="624.0" y="187.6" text-anchor="middle">80.0%</text>
+<text class="panel-sub" x="624.0" y="199.6" text-anchor="middle">(8/10)</text>
+<text class="label" x="624.0" y="388" text-anchor="middle">7B Self-</text>
+<text class="panel-sub" x="624.0" y="403" text-anchor="middle">Review</text>
+<rect x="692" y="162.0" width="68" height="208.0" rx="6" fill="#2563eb"/>
+<text class="val" x="726.0" y="146.0" text-anchor="middle">100.0%</text>
+<text class="panel-sub" x="726.0" y="158.0" text-anchor="middle">(10/10)</text>
+<text class="label" x="726.0" y="388" text-anchor="middle">SpecLedger</text>
+<text class="panel-sub" x="726.0" y="403" text-anchor="middle">v0.2 Gate</text>
+<rect x="438" y="412" width="340" height="22" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-opacity="0.35"/>
+<text class="badge-txt" x="608.0" y="427" text-anchor="middle" fill="#1d4ed8">FPR: SpecLedger 0.0% (0/10) | Self-Rev 30.0%</text>
+<rect class="card" x="814" y="78" width="380" height="366"/>
+<text class="panel-title" x="832" y="106">3. Per-Domain Full-Spec Pass (%)</text>
+<text class="panel-sub" x="832" y="124">Initial 7B vs. Post-SpecLedger 1-Turn Repair (4 tasks/pack)</text>
+<rect x="832" y="136" width="11" height="11" rx="2" fill="#10b981"/>
+<text class="panel-sub" x="848" y="146">Post-SpecLedger Repair</text>
+<rect x="996" y="136" width="11" height="11" rx="2" fill="#ef4444"/>
+<text class="panel-sub" x="1012" y="146">Initial 7B</text>
+<text class="label" x="926" y="187" text-anchor="end">python-strict</text>
+<rect x="936" y="172" width="192" height="13" rx="4" fill="#e2e8f0"/>
+<rect x="936" y="172" width="144.0" height="13" rx="4" fill="#10b981"/>
+<text class="val" x="1136" y="183">75%</text>
+<rect x="936" y="189" width="192" height="10" rx="3" fill="#e2e8f0"/>
+<rect x="936" y="189" width="48.0" height="10" rx="3" fill="#ef4444"/>
+<text class="panel-sub" x="1136" y="198">25%</text>
+<text class="label" x="926" y="237" text-anchor="end">api-security</text>
+<rect x="936" y="222" width="192" height="13" rx="4" fill="#e2e8f0"/>
+<rect x="936" y="222" width="192.0" height="13" rx="4" fill="#10b981"/>
+<text class="val" x="1136" y="233">100%</text>
+<rect x="936" y="239" width="192" height="10" rx="3" fill="#e2e8f0"/>
+<rect x="936" y="239" width="96.0" height="10" rx="3" fill="#ef4444"/>
+<text class="panel-sub" x="1136" y="248">50%</text>
+<text class="label" x="926" y="287" text-anchor="end">sql-migrations</text>
+<rect x="936" y="272" width="192" height="13" rx="4" fill="#e2e8f0"/>
+<rect x="936" y="272" width="192.0" height="13" rx="4" fill="#10b981"/>
+<text class="val" x="1136" y="283">100%</text>
+<rect x="936" y="289" width="192" height="10" rx="3" fill="#e2e8f0"/>
+<rect x="936" y="289" width="96.0" height="10" rx="3" fill="#ef4444"/>
+<text class="panel-sub" x="1136" y="298">50%</text>
+<text class="label" x="926" y="337" text-anchor="end">quant-causality</text>
+<rect x="936" y="322" width="192" height="13" rx="4" fill="#e2e8f0"/>
+<rect x="936" y="322" width="192.0" height="13" rx="4" fill="#10b981"/>
+<text class="val" x="1136" y="333">100%</text>
+<rect x="936" y="339" width="192" height="10" rx="3" fill="#e2e8f0"/>
+<rect x="936" y="339" width="96.0" height="10" rx="3" fill="#ef4444"/>
+<text class="panel-sub" x="1136" y="348">50%</text>
+<text class="label" x="926" y="387" text-anchor="end">agent-hygiene</text>
+<rect x="936" y="372" width="192" height="13" rx="4" fill="#e2e8f0"/>
+<rect x="936" y="372" width="144.0" height="13" rx="4" fill="#10b981"/>
+<text class="val" x="1136" y="383">75%</text>
+<rect x="936" y="389" width="192" height="10" rx="3" fill="#e2e8f0"/>
+<rect x="936" y="389" width="144.0" height="10" rx="3" fill="#ef4444"/>
+<text class="panel-sub" x="1136" y="398">75%</text>
+<text class="footer" x="30" y="480">Reproduce: python scripts/run_mlx_live_benchmark.py  |  mlx 0.33.0, mlx-lm 0.32.2, seed=42, wall=411.9s, peak Metal=4.63 GB  |  Grounded in arXiv:2611.16289</text>
+</svg>

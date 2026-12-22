@@ -2,6 +2,20 @@
 
 All notable changes to **SpecLedger** are documented in this file.
 
+## [0.2.0] - 2026-12-22
+
+### Added
+- **Live Empirical MLX 7B Specification-Satisficing Benchmark (`specledger.benchmarks.mlx_live`, `scripts/run_mlx_live_benchmark.py`)**:
+  - 20-task multi-function, multi-constraint coding benchmark spanning all 5 Obligation Packs (`python-strict`, `api-security`, `sql-migrations`, `quant-causality`, `agent-hygiene`) evaluated on `mlx-community/Qwen2.5-Coder-7B-Instruct-4bit` (Apple M2 Pro 16 GB, `mlx 0.33.0`, `mlx-lm 0.32.2`, greedy `temp=0.0`, `seed=42`).
+  - Independent Ground-Truth Spec Oracle (isolated subprocess happy-path + edge-case execution + independent AST/regex/diff invariant verification) alongside real `SpecLedger` closed-loop 1-turn diagnostic repair.
+  - Real empirical artifacts committed in `assets/benchmark_mlx_7b_live.json` and `assets/benchmark_mlx_7b_live.svg`:
+    - Initial 7B (`Unit Tests Only`): `95.0%` (19/20) happy-path pass vs. `50.0%` (10/20) true full-spec pass (`45.0%` silent satisficing rate).
+    - `7B Self-Review` (1-turn self-repair): `80.0%` (8/10) catch rate, `30.0%` (3/10) false-positive rate (causing regressions on 2 compliant tasks), `60.0%` (12/20) post-repair full-spec compliance.
+    - `SpecLedger Gate + 1-Turn Repair`: **`100.0%` (10/10)** catch rate, **`0.0%` (0/10)** false-positive rate, **`90.0%` (18/20)** post-repair full-spec compliance (**+40.0 pp gain** over raw 7B; **+30.0 pp** over 7B self-review) in `411.9s` wall time and `4.63 GB` peak Metal memory.
+- **Live 7B 3-Panel SVG Chart Renderer (`specledger.benchmarks.plotting.render_mlx_live_svg`)**: Zero-dependency SVG generator comparing Full-Spec Compliance, Real Violation Interception + FPR, and Per-Domain Gains across all 5 Obligation Packs.
+- **Optional `[mlx]` Dependency Extra (`pyproject.toml`)**: Keeps core runtime strictly `pydantic>=2.6,<3.0` + stdlib with lazy `importlib` MLX loading so Linux CPU CI stays zero-bloat.
+- **CPU-Safe Live Harness Tests (`tests/test_mlx_live_benchmark.py`)**: Validates task specs, Oracle vs. SpecLedger consistency, 3-regime orchestration, SVG XML validity, and committed live benchmark artifacts without requiring MLX in CI.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
