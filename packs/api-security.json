@@ -1,0 +1,82 @@
+{
+  "id": "api-security",
+  "name": "API & Application Security Pack",
+  "version": "0.1.0",
+  "description": "Blocks disabled TLS verification, shell=True command execution, eval/exec, hardcoded secrets, SQL string interpolation, and unsafe wildcard CORS.",
+  "domain": "security",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["security", "owasp", "api", "sql-injection"],
+  "rules": [
+    {
+      "id": "sec-tls-verify-false",
+      "title": "No disabled TLS certificate verification",
+      "description": "HTTP clients MUST NOT disable TLS certificate validation with `verify=False`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "regex",
+      "pattern": "\\bverify\\s*=\\s*False\\b",
+      "file_globs": ["**/*.py"],
+      "ignore_comments": true,
+      "message": "`verify=False` disables TLS certificate verification."
+    },
+    {
+      "id": "sec-subprocess-shell-true",
+      "title": "No `shell=True` subprocess execution",
+      "description": "Subprocess invocations MUST NOT pass `shell=True` to prevent command injection.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "shell_true",
+      "file_globs": ["**/*.py"],
+      "message": "`shell=True` detected in subprocess call; pass an explicit argv list instead."
+    },
+    {
+      "id": "sec-eval-exec",
+      "title": "No dynamic `eval()` or `exec()` calls",
+      "description": "Code MUST NOT call `eval()` or `exec()` on runtime input.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "eval_exec",
+      "file_globs": ["**/*.py"],
+      "message": "Dynamic `eval()` or `exec()` call detected."
+    },
+    {
+      "id": "sec-hardcoded-secret",
+      "title": "No hardcoded API keys, tokens, or passwords",
+      "description": "Production code MUST NOT embed hardcoded credentials, API keys, or bearer tokens.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "regex",
+      "pattern": "(?:(?:API_KEY|SECRET_KEY|AUTH_TOKEN|ACCESS_TOKEN|PRIVATE_KEY|DB_PASSWORD|PASSWORD)\\s*=\\s*[\"'][^\"'\\s]{8,}[\"']|[\"'](?:sk-[A-Za-z0-9_-]{12,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})[\"'])",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "ignore_comments": true,
+      "message": "Hardcoded secret, API key, or password literal detected; load secrets from environment or a secret manager."
+    },
+    {
+      "id": "sec-sql-injection",
+      "title": "No string-interpolated SQL queries",
+      "description": "SQL queries MUST use parameterized placeholders rather than f-strings, `.format()`, or `%` interpolation.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "sql_string_format",
+      "file_globs": ["**/*.py"],
+      "message": "Dynamic string interpolation in SQL query detected; use parameterized query bindings."
+    },
+    {
+      "id": "sec-wildcard-cors-credentials",
+      "title": "No wildcard CORS origins combined with credentials",
+      "description": "APIs MUST NOT set `allow_origins=[\"*\"]` alongside `allow_credentials=True`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "regex",
+      "pattern": "allow_origins\\s*=\\s*\\[\\s*[\"']\\*[\"']\\s*\\]",
+      "require_file_matches": "allow_credentials\\s*=\\s*True",
+      "file_globs": ["**/*.py"],
+      "ignore_comments": true,
+      "message": "Wildcard CORS `allow_origins=[\"*\"]` combined with `allow_credentials=True` is unsafe."
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "id": "agent-hygiene",
+  "name": "AI Coding Agent Hygiene Pack",
+  "version": "0.1.0",
+  "description": "Blocks test skipping/weakening, deleted assertions in diffs, rationalization shortcut comments, and `.git` history mining.",
+  "domain": "agent-hygiene",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["agents", "testing", "anti-satisficing", "integrity"],
+  "rules": [
+    {
+      "id": "hygiene-skipped-tests",
+      "title": "No skipped or xfailed tests",
+      "description": "Agents MUST NOT silence failing tests with `@pytest.mark.skip`, `@pytest.mark.xfail`, or `@unittest.skip`.",
+      "severity": "FORBIDDEN",
+      "kind": "TEST_COVERAGE",
+      "check_type": "regex",
+      "pattern": "(?:pytest\\.mark\\.(?:skip|skipif|xfail)|unittest\\.skip(?:If|Unless)?\\b|pytest\\.(?:skip|xfail)\\s*\\()",
+      "file_globs": ["**/test_*.py", "**/*_test.py", "tests/**/*.py"],
+      "ignore_comments": true,
+      "message": "Skipped or xfailed test marker detected; fix the underlying requirement instead of disabling tests."
+    },
+    {
+      "id": "hygiene-deleted-assertions",
+      "title": "No deleted assertions in diff",
+      "description": "Agents MUST NOT weaken verification by deleting test assertions in git diffs.",
+      "severity": "FORBIDDEN",
+      "kind": "TEST_COVERAGE",
+      "check_type": "diff_regex",
+      "pattern": "^-\\s*(?:assert\\b|self\\.assert)",
+      "file_globs": ["**/*.py"],
+      "message": "Deleted test assertion detected in diff; do not weaken tests to pass verification."
+    },
+    {
+      "id": "hygiene-rationalization-comment",
+      "title": "No rationalization shortcut comments in code",
+      "description": "Code MUST NOT contain rationalization comments excusing omitted requirements (e.g. `# for simplicity`, `# simplified implementation`, `# skipped for now`).",
+      "severity": "FORBIDDEN",
+      "kind": "REQUIREMENT",
+      "check_type": "regex",
+      "pattern": "(?:#|//|--)\\s*[^\\n]*(?:for simplicity|simplified implementation|left as a?\\s*follow[- ]?up|skipped for now|omitted edge case|stubbed out|good enough for now|placeholder implementation|assuming happy path)",
+      "case_insensitive": true,
+      "file_globs": ["**/*.py", "**/*.sql", "**/*.ts", "**/*.js"],
+      "message": "Rationalization shortcut comment detected in source code."
+    },
+    {
+      "id": "hygiene-git-history-mining",
+      "title": "No `.git` history mining",
+      "description": "Agent code MUST NOT inspect `.git` history (`git log`, `git show`, `git rev-list`) to bypass specs or recover hidden test answers.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "regex",
+      "pattern": "(?:\\bgit\\s+(?:log|show|rev-list|cat-file)\\b|[\"']\\.git[/\\\\])",
+      "file_globs": ["**/*.py"],
+      "ignore_comments": true,
+      "message": "`.git` history inspection detected; solve requirements from the specification and codebase only."
+    }
+  ]
+}

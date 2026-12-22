@@ -1,0 +1,59 @@
+{
+  "id": "quant-causality",
+  "name": "Quantitative Causality & Anti-Lookahead Pack",
+  "version": "0.1.0",
+  "description": "Blocks future-bar look-ahead leakage in quantitative trading and time-series research: negative shifts, centered rolling windows, backward fills, and global scaling before train/test split.",
+  "domain": "quant",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["quant", "time-series", "causality", "backtesting", "lookahead"],
+  "rules": [
+    {
+      "id": "quant-future-shift",
+      "title": "No negative `.shift(-k)` future-bar look-ahead",
+      "description": "Feature pipelines MUST NOT call `.shift(-k)` with a negative offset, which leaks future bars into current decisions.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "quant_shift_negative",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "Negative `.shift(-k)` look-ahead leakage detected in time-series feature code."
+    },
+    {
+      "id": "quant-centered-rolling",
+      "title": "No `rolling(..., center=True)` centered windows",
+      "description": "Rolling indicators MUST NOT pass `center=True`, which incorporates future observations.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "quant_rolling_center",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "`rolling(..., center=True)` introduces future look-ahead bias."
+    },
+    {
+      "id": "quant-bfill-leak",
+      "title": "No backward-fill (`bfill`) imputation on time-series features",
+      "description": "Time-series code MUST NOT use `.bfill()` or `fillna(method='bfill'/'backfill')`, which copies future prices backward.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "quant_bfill",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "Backward fill (`bfill`) leaks future values into earlier timestamps; use causal `ffill()`."
+    },
+    {
+      "id": "quant-global-scaler-leak",
+      "title": "No global scaling before train/test split",
+      "description": "Scalers and normalizers MUST be fit strictly on training slices (`fit_transform(X_train)`), never globally before splitting or on test/validation splits.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "quant_global_scaler",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "Global scaling (`fit_transform`) before train/test split or on test data leaks future distribution statistics."
+    }
+  ]
+}

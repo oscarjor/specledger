@@ -1,0 +1,79 @@
+{
+  "id": "python-strict",
+  "name": "Python Strict Engineering Pack",
+  "version": "0.1.0",
+  "description": "Blocks silent error swallowing, placeholder stubs, mutable defaults, unscoped type ignores, and non-test assert validation.",
+  "domain": "python",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["python", "ast", "reliability", "typing"],
+  "rules": [
+    {
+      "id": "py-bare-except",
+      "title": "No bare except clauses",
+      "description": "Python code MUST NOT use bare `except:` blocks that catch BaseException and mask failures.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "bare_except",
+      "file_globs": ["**/*.py"],
+      "message": "Bare `except:` clause detected; catch specific exception types instead."
+    },
+    {
+      "id": "py-silent-except",
+      "title": "No silent exception swallowing",
+      "description": "Python code MUST NOT silently swallow exceptions with `except Exception: pass` or `return None` without logging or re-raising.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "silent_except",
+      "file_globs": ["**/*.py"],
+      "message": "Silent exception handler (`pass` or `return None`) detected without logging or re-raising."
+    },
+    {
+      "id": "py-placeholder-stub",
+      "title": "No placeholder or NotImplementedError stubs in production code",
+      "description": "Non-abstract functions and methods in production modules MUST NOT be stubbed with `pass`, `...`, or `raise NotImplementedError`.",
+      "severity": "FORBIDDEN",
+      "kind": "REQUIREMENT",
+      "check_type": "ast",
+      "ast_check": "not_implemented_stub",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "Placeholder stub (`pass`, `...`, or `NotImplementedError`) detected in non-abstract implementation."
+    },
+    {
+      "id": "py-mutable-default",
+      "title": "No mutable default function arguments",
+      "description": "Functions MUST NOT declare mutable literals (`[]`, `{}`, `set()`) as default argument values.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "mutable_default",
+      "file_globs": ["**/*.py"],
+      "message": "Mutable default argument detected; default to `None` and initialize inside the function body."
+    },
+    {
+      "id": "py-unscoped-type-ignore",
+      "title": "No unscoped `# type: ignore` suppressions",
+      "description": "Type suppressions MUST specify an explicit error code (e.g. `# type: ignore[arg-type]`) rather than a blanket `# type: ignore`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "regex",
+      "pattern": "#\\s*type:\\s*ignore(?!\\s*\\[)",
+      "file_globs": ["**/*.py"],
+      "message": "Unscoped `# type: ignore` without explicit error code detected."
+    },
+    {
+      "id": "py-non-test-assert",
+      "title": "No `assert` statements for runtime validation in production code",
+      "description": "Production code MUST raise explicit exceptions (e.g., ValueError) instead of relying on `assert`, which is stripped under `python -O`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "non_test_assert",
+      "file_globs": ["**/*.py"],
+      "ignore_test_files": true,
+      "message": "`assert` used in non-test Python file; raise an explicit exception for runtime validation."
+    }
+  ]
+}

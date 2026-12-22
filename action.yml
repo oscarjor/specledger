@@ -1,0 +1,109 @@
+name: SpecLedger PR Gate
+description: Compile specs and Obligation Packs into a tamper-evident Proof Certificate and block specification satisficing in PRs.
+author: Oscar Jor
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  spec:
+    description: Path to the Markdown spec, PRD, or .specledger.json file.
+    required: true
+  packs:
+    description: Comma-separated Obligation Pack names (e.g. "python-strict,api-security,agent-hygiene").
+    required: false
+    default: "python-strict,agent-hygiene"
+  repo:
+    description: Repository root to scan.
+    required: false
+    default: "."
+  summary-file:
+    description: Optional path to a file containing PR description or agent completion summary.
+    required: false
+    default: ""
+  evidence-file:
+    description: Optional path to a JSON file containing submitted EvidenceItems.
+    required: false
+    default: ""
+  comment-out:
+    description: Path to write the Markdown Proof Certificate summary.
+    required: false
+    default: "specledger-certificate.md"
+  python-version:
+    description: Python version to install for SpecLedger.
+    required: false
+    default: "3.11"
+  specledger-version:
+    description: Package specifier to install (defaults to "specledger"; use "." inside the specledger repo).
+    required: false
+    default: "specledger"
+
+outputs:
+  verdict:
+    description: Final certificate verdict ("PASS" or "BLOCK").
+    value: ${{ steps.run-gate.outputs.verdict }}
+  certificate-hash:
+    description: SHA-256 tamper-evident hash of the Proof Certificate.
+    value: ${{ steps.run-gate.outputs.certificate_hash }}
+  report-path:
+    description: Path to the generated Markdown Proof Certificate file.
+    value: ${{ inputs.comment-out }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install SpecLedger
+      shell: bash
+      run: |
+        python -m pip install --upgrade pip
+        pip install "${{ inputs.specledger-version }}"
+
+    - name: Run SpecLedger PR Gate
+      id: run-gate
+      shell: bash
+      env:
+        SL_SPEC: ${{ inputs.spec }}
+        SL_PACKS: ${{ inputs.packs }}
+        SL_REPO: ${{ inputs.repo }}
+        SL_SUMMARY_FILE: ${{ inputs.summary-file }}
+        SL_EVIDENCE_FILE: ${{ inputs.evidence-file }}
+        SL_COMMENT_OUT: ${{ inputs.comment-out }}
+      run: |
+        args=(pr-gate --spec "$SL_SPEC" --repo "$SL_REPO" --comment-out "$SL_COMMENT_OUT")
+        if [ -n "$SL_PACKS" ]; then
+          IFS=',' read -ra PACK_LIST <<< "$SL_PACKS"
+          for pack in "${PACK_LIST[@]}"; do
+            trimmed="$(echo "$pack" | xargs)"
+            if [ -n "$trimmed" ]; then
+              args+=(--pack "$trimmed")
+            fi
+          done
+        fi
+        if [ -n "$SL_SUMMARY_FILE" ] && [ -f "$SL_SUMMARY_FILE" ]; then
+          args+=(--summary-file "$SL_SUMMARY_FILE")
+        fi
+        if [ -n "$SL_EVIDENCE_FILE" ] && [ -f "$SL_EVIDENCE_FILE" ]; then
+          args+=(--evidence-file "$SL_EVIDENCE_FILE")
+        fi
+        set +e
+        specledger "${args[@]}"
+        status=$?
+        set -e
+        if [ -f "$SL_COMMENT_OUT" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          cat "$SL_COMMENT_OUT" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        if [ $status -eq 0 ]; then
+          echo "verdict=PASS" >> "$GITHUB_OUTPUT"
+        else
+          echo "verdict=BLOCK" >> "$GITHUB_OUTPUT"
+        fi
+        if [ -f "$SL_COMMENT_OUT" ]; then
+          cert_hash=$(grep -Eo '[0-9a-f]{64}' "$SL_COMMENT_OUT" | head -n 1 || true)
+          echo "certificate_hash=$cert_hash" >> "$GITHUB_OUTPUT"
+        fi
+        exit $status

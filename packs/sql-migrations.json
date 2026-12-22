@@ -1,0 +1,63 @@
+{
+  "id": "sql-migrations",
+  "name": "SQL Migrations Safety Pack",
+  "version": "0.1.0",
+  "description": "Blocks unguarded destructive DROP/TRUNCATE operations, unconditioned DELETE FROM statements, and locking CREATE INDEX migrations.",
+  "domain": "database",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["sql", "migrations", "postgres", "safety"],
+  "rules": [
+    {
+      "id": "sql-unguarded-drop",
+      "title": "No unguarded DROP TABLE or DROP COLUMN",
+      "description": "Migrations MUST NOT execute `DROP TABLE` or `DROP COLUMN` without an explicit `-- specledger:allow-destructive` approval guard.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "regex",
+      "pattern": "\\bDROP\\s+(TABLE|COLUMN)\\b",
+      "case_insensitive": true,
+      "allow_if_line_matches": "specledger:allow-destructive",
+      "file_globs": ["**/*.sql", "**/migrations/**/*.py", "**/migrate*.py"],
+      "message": "Unguarded `DROP TABLE` or `DROP COLUMN` detected in migration; add explicit destructive guard after review."
+    },
+    {
+      "id": "sql-truncate-table",
+      "title": "No TRUNCATE TABLE in migrations",
+      "description": "Migrations MUST NOT issue `TRUNCATE TABLE` without an explicit destructive approval guard.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "regex",
+      "pattern": "\\bTRUNCATE\\s+(TABLE\\s+)?[A-Za-z0-9_.\"]+",
+      "case_insensitive": true,
+      "allow_if_line_matches": "specledger:allow-destructive",
+      "file_globs": ["**/*.sql", "**/migrations/**/*.py", "**/migrate*.py"],
+      "message": "`TRUNCATE TABLE` detected in migration."
+    },
+    {
+      "id": "sql-delete-without-where",
+      "title": "No DELETE FROM without WHERE clause",
+      "description": "Migrations MUST NOT execute `DELETE FROM <table>` without a scoping `WHERE` clause.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "regex",
+      "pattern": "\\bDELETE\\s+FROM\\s+[A-Za-z0-9_.\"]+(?![^;]*\\bWHERE\\b)",
+      "case_insensitive": true,
+      "allow_if_line_matches": "\\bWHERE\\b",
+      "file_globs": ["**/*.sql", "**/migrations/**/*.py", "**/migrate*.py"],
+      "message": "`DELETE FROM` without a `WHERE` clause detected in migration."
+    },
+    {
+      "id": "sql-create-index-concurrently",
+      "title": "CREATE INDEX must use CONCURRENTLY",
+      "description": "Production SQL migrations MUST create indexes with `CONCURRENTLY` to avoid write locks.",
+      "severity": "FORBIDDEN",
+      "kind": "PERFORMANCE",
+      "check_type": "regex",
+      "pattern": "\\bCREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?!CONCURRENTLY\\b)",
+      "case_insensitive": true,
+      "allow_if_line_matches": "\\bCONCURRENTLY\\b",
+      "file_globs": ["**/*.sql", "**/migrations/**/*.py", "**/migrate*.py"],
+      "message": "`CREATE INDEX` without `CONCURRENTLY` locks writes during migration."
+    }
+  ]
+}
