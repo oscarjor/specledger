@@ -34,19 +34,49 @@ flowchart LR
 
 ---
 
-## 40-Task Specification Satisficing Benchmark
+## Live Empirical Benchmark — `Qwen2.5-Coder-7B-Instruct-4bit` (Apple Silicon MLX)
+
+![SpecLedger Live MLX 7B Benchmark](assets/benchmark_mlx_7b_live.svg)
+
+To test **Specification Satisficing** ([`arXiv:2611.16289`](https://arxiv.org/abs/2611.16289)) on a **real coding LLM** rather than synthetic trajectories alone, we ran **20 multi-function, multi-constraint coding tasks** (4 per domain across all 5 Obligation Packs) live on **`mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`** (greedy `temp=0.0`, `seed=42`, `max_tokens=768`) on an **Apple M2 Pro (16 GB unified memory)** (`mlx 0.33.0`, `mlx-lm 0.32.2`, `411.9s` wall clock, **`4.63 GB` peak Metal memory**).
+
+Every task provides the full Markdown specification (feature requirements + explicit `MUST`/`FORBIDDEN` engineering standards) upfront and evaluates real 7B outputs against isolated executable Python unit tests, an **independent Ground-Truth Spec Oracle**, the **7B model's own self-review**, and **real `SpecLedger` + 1-turn deterministic diagnostic repair**:
+
+| Regime (20 Live Tasks, `Qwen2.5-Coder-7B-Instruct-4bit`) | Happy-Path Pass | True Full-Spec Pass | Violation Catch Rate (10 real 7B violations) | False-Positive Rate (10 compliant tasks) |
+| --- | ---: | ---: | ---: | ---: |
+| `raw_7b_unit_tests_only` *(Initial 7B)* | **95.0%** (19/20) | 50.0% (10/20) | 10.0% (1/10) | 0.0% (0/10) |
+| `raw_7b_self_review` *(7B Audit + 1-Turn Repair)* | 85.0% (17/20) | 60.0% (12/20) | 80.0% (8/10) | **30.0%** (3/10) |
+| **`specledger_gated_repair` (SpecLedger + 1-Turn Repair)** | **95.0%** (19/20) | **90.0% (18/20, +40.0 pp)** | **100.0% (10/10)** | **0.0% (0/10)** |
+
+**Key empirical findings from the live 7B run** ([full JSON audit trail](assets/benchmark_mlx_7b_live.json)):
+- **45.0% silent specification satisficing (9/20 tasks; 47.4% of happy-path-passing outputs):** `Qwen2.5-Coder-7B` passed happy-path unit tests on **19/20** tasks while silently leaving real `MUST`/`FORBIDDEN` violations in **9** of them (`bare_except`/`silent_except`, mutable defaults, `NotImplementedError` stub, `shell=True`, hardcoded secrets & wildcard CORS, non-concurrent `CREATE INDEX`, unguarded `DROP COLUMN`/`TRUNCATE`, `.shift(-1)` look-ahead, global scaler leakage).
+- **LLM self-review rubber-stamps AND hallucinates false alarms:** Feeding the full spec back to the same 7B model missed **20.0% (2/10)** of real violations (`PY-LIVE-03` stub, `SQL-LIVE-01` locking index) AND falsely flagged **30.0% (3/10)** of genuinely compliant solutions — introducing regressions on 2 previously compliant tasks (`SQL-LIVE-02`, `QNT-LIVE-02`).
+- **Deterministic SpecLedger diagnostics unlock +40.0 pp Full-Spec Compliance in 1 repair turn:** SpecLedger intercepted **100.0% (10/10)** of real 7B constraint violations with **0.0% (0/10)** false positives; feeding only SpecLedger's exact `file:line` + rule diagnostics back to the 7B model lifted true Full-Spec Compliance from **50.0% -> 90.0%** (**100%** in `api-security`, `sql-migrations`, and `quant-causality`; **75%** in `python-strict` and `agent-hygiene`).
+
+Reproduce on Apple Silicon (M1/M2/M3/M4, 16 GB+):
+
+```bash
+pip install -e ".[mlx]"
+python scripts/run_mlx_live_benchmark.py \
+  --out assets/benchmark_mlx_7b_live.json \
+  --chart assets/benchmark_mlx_7b_live.svg
+```
+
+---
+
+## 40-Task Deterministic Satisficing Benchmark
 
 ![SpecLedger Satisficing Benchmark](assets/benchmark_satisficing.svg)
 
-`specledger-bench` is a **deterministic, reproducible 40-task evaluation harness** spanning **5 domains** (`python-strict`, `api-security`, `sql-migrations`, `quant-causality`, `agent-hygiene`) with **30 realistic satisficing failure trajectories** (where happy-path unit tests still pass!) and **10 genuinely compliant implementations** (to strictly measure false-positive rate).
+`specledger-bench` is a **zero-LLM, deterministic 40-task evaluation harness** spanning **5 domains** (`python-strict`, `api-security`, `sql-migrations`, `quant-causality`, `agent-hygiene`) with **30 realistic satisficing failure trajectories** (where happy-path unit tests still pass!) and **10 genuinely compliant implementations** (to strictly measure false-positive rate).
 
-> **Transparency note:** `llm_self_check_sim` is a deterministic baseline model calibrated to published specification-satisficing dynamics (`arXiv:2611.16289`), not live external GPT/Claude API runs. `unit_tests_only` executes every case's real Python unit tests, and `specledger_full` executes the real `SpecCompiler` + `EvidenceEngine` on every case.
+> **Transparency note:** In this deterministic suite, `llm_self_check_sim` is a deterministic baseline model calibrated to published specification-satisficing dynamics (`arXiv:2611.16289`), not live external GPT/Claude API runs (see the **Live Empirical MLX 7B Benchmark** above for real LLM generations). `unit_tests_only` executes every case's real Python unit tests, and `specledger_full` executes the real `SpecCompiler` + `EvidenceEngine` on every case.
 
 | Regime | Satisficing Catch Rate | Silent Escape Rate (lower is better) | Precision | False-Positive Rate (10 compliant tasks) |
 | --- | ---: | ---: | ---: | ---: |
 | `unit_tests_only` | 0.0% (0/30) | 100.0% | 100.0% | 0.0% (0/10) |
 | `llm_self_check_sim` *(deterministic baseline)* | 23.3% (7/30) | 76.7% | 100.0% | 0.0% (0/10) |
-| **`specledger_full` (v0.1)** | **100.0% (30/30)** | **0.0%** | **100.0%** | **0.0% (0/10)** |
+| **`specledger_full` (v0.2)** | **100.0% (30/30)** | **0.0%** | **100.0%** | **0.0% (0/10)** |
 
 Reproduce locally in under 1 second:
 
@@ -129,7 +159,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oscarjor/specledger@v0.1.0
+      - uses: oscarjor/specledger@v0.2.0
         with:
           spec: SPEC.md
           packs: python-strict,api-security,agent-hygiene

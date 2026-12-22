@@ -102,7 +102,7 @@ def render_hook_config(target: HookTarget) -> str:
             "    runs-on: ubuntu-latest\n"
             "    steps:\n"
             "      - uses: actions/checkout@v4\n"
-            "      - uses: oscarjor/specledger@v0.1.0\n"
+            "      - uses: oscarjor/specledger@v0.2.0\n"
             "        with:\n"
             "          spec: SPEC.md\n"
             "          packs: python-strict,api-security,agent-hygiene\n"

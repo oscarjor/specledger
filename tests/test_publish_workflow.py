@@ -12,9 +12,10 @@ def test_pyproject_metadata_and_minimal_dependencies() -> None:
     data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = data["project"]
     assert project["name"] == "specledger"
-    assert project["version"] == "0.1.0"
+    assert project["version"] == "0.2.0"
     assert project["requires-python"] == ">=3.11"
     assert project["dependencies"] == ["pydantic>=2.6,<3.0"]
+    assert data["project"]["optional-dependencies"]["mlx"] == ["mlx>=0.20", "mlx-lm>=0.20"]
     assert project["scripts"]["specledger"] == "specledger.cli:main"
     assert project["urls"]["Repository"] == "https://github.com/oscarjor/specledger"
 

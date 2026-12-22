@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "specledger"
-version = "0.1.0"
+version = "0.2.0"
 description = "Anti-specification-satisficing and semi-formal proof ledger harness for AI coding agents."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -47,6 +47,10 @@ dev = [
     "build>=1.2",
     "twine>=5.0",
 ]
+mlx = [
+    "mlx>=0.20",
+    "mlx-lm>=0.20",
+]
 
 [project.urls]
 Homepage = "https://github.com/oscarjor/specledger"
@@ -70,6 +74,7 @@ include = [
     "/tests",
     "/docs",
     "/assets",
+    "/scripts",
     "/action.yml",
     "/README.md",
     "/LICENSE",
@@ -81,7 +86,7 @@ include = [
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-src = ["src", "tests"]
+src = ["src", "tests", "scripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
