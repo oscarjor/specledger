@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "specledger"
-version = "0.2.0"
+version = "0.3.0"
 description = "Anti-specification-satisficing and semi-formal proof ledger harness for AI coding agents."
 readme = "README.md"
 license = { file = "LICENSE" }

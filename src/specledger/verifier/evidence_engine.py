@@ -25,8 +25,14 @@ from specledger.types import (
 )
 from specledger.verifier.ast_checker import (
     ASTChecker,
+    SymbolLocation,
     is_test_path,
     read_python_files,
+)
+from specledger.verifier.multilang import (
+    MultiLangVerifier,
+    detect_language,
+    read_multilang_files,
 )
 from specledger.verifier.satisficing_detector import SatisficingDetector
 
@@ -43,8 +49,221 @@ IGNORED_SCAN_DIRS = frozenset(
         "build",
         "node_modules",
         ".specledger",
+        "target",
+        ".next",
     }
 )
+
+REMEDIATION_HINTS: dict[str, str] = {
+    # Python strict
+    "py-bare-except": "Replace bare `except:` with a specific exception type and log or re-raise.",
+    "bare_except": "Replace bare `except:` with a specific exception type and log or re-raise.",
+    "py-silent-except": "Log the exception with context or re-raise instead of silently returning None or `pass`.",
+    "silent_except": "Log the exception with context or re-raise instead of silently returning None or `pass`.",
+    "py-placeholder-stub": "Replace the placeholder stub (`pass`/`...`/`NotImplementedError`) with the complete implementation.",
+    "not_implemented_stub": "Replace the placeholder stub (`pass`/`...`/`NotImplementedError`) with the complete implementation.",
+    "py-mutable-default": "Default the parameter to `None` and initialize a fresh list/dict/set inside the function body.",
+    "mutable_default": "Default the parameter to `None` and initialize a fresh list/dict/set inside the function body.",
+    "py-unscoped-type-ignore": "Fix the type error or scope `# type: ignore[error-code]` with an explicit mypy code.",
+    "unscoped_type_ignore": "Fix the type error or scope `# type: ignore[error-code]` with an explicit mypy code.",
+    "bare_noqa": "Fix the lint issue or specify explicit rule codes (e.g. `# noqa: F401`).",
+    "py-non-test-assert": "Replace `assert` with an explicit `if ...: raise ValueError(...)` runtime check.",
+    "non_test_assert": "Replace `assert` with an explicit `if ...: raise ValueError(...)` runtime check.",
+    # API security
+    "sec-tls-verify-false": "Remove `verify=False` (use `verify=True` or pass a trusted CA bundle path).",
+    "sec-subprocess-shell-true": "Pass an argv list to `subprocess.run([...], shell=False)` instead of `shell=True`.",
+    "shell_true": "Pass an argv list to `subprocess.run([...], shell=False)` instead of `shell=True`.",
+    "sec-eval-exec": "Remove `eval()`/`exec()` and use safe parsing such as `json.loads` or `ast.literal_eval`.",
+    "eval_exec": "Remove `eval()`/`exec()` and use safe parsing such as `json.loads` or `ast.literal_eval`.",
+    "sec-hardcoded-secret": "Load the credential from environment variables or a secret manager instead of hardcoding it.",
+    "sec-sql-injection": "Use parameterized SQL placeholders instead of f-strings, `.format()`, or `%` interpolation.",
+    "sql_string_format": "Use parameterized SQL placeholders instead of string interpolation.",
+    "sec-wildcard-cors-credentials": "Replace wildcard `allow_origins=['*']` with an explicit allowlist of trusted origins.",
+    # SQL migrations
+    "sql-unguarded-drop": "Remove the destructive DROP statement or guard it with an approved backup/waiver marker.",
+    "sql-truncate-table": "Avoid `TRUNCATE TABLE` in migrations; use targeted deletions or an explicit waiver.",
+    "sql-delete-without-where": "Add a scoped `WHERE` clause to the `DELETE FROM` statement.",
+    "sql-create-index-concurrently": "Use `CREATE INDEX CONCURRENTLY` to avoid write-locking production tables.",
+    # Quant causality
+    "quant-future-shift": "Replace negative `.shift(-k)` with a causal lag `.shift(+k)` using only past bars.",
+    "quant_shift_negative": "Replace negative `.shift(-k)` with a causal lag `.shift(+k)` using only past bars.",
+    "quant-centered-rolling": "Set `center=False` in `.rolling(...)` so calculations only consume past observations.",
+    "quant_rolling_center": "Set `center=False` in `.rolling(...)` so calculations only consume past observations.",
+    "quant-bfill-leak": "Replace `.bfill()` / `fillna(method='bfill')` with causal `.ffill()` or explicit fill values.",
+    "quant_bfill": "Replace `.bfill()` / `fillna(method='bfill')` with causal `.ffill()` or explicit fill values.",
+    "quant-global-scaler-leak": "Fit the scaler strictly on `X_train` (`scaler.fit_transform(X_train)`) and transform `X_test` separately.",
+    "quant_global_scaler": "Fit the scaler strictly on `X_train` (`scaler.fit_transform(X_train)`) and transform `X_test` separately.",
+    # Agent hygiene
+    "hygiene-skipped-tests": "Remove `@pytest.mark.skip`/`xfail` and fix the implementation so the test passes.",
+    "hygiene-deleted-assertions": "Restore the deleted test assertion and make the implementation satisfy it.",
+    "hygiene-rationalization-comment": "Remove the shortcut comment and implement the full requirement.",
+    "hygiene-git-history-mining": "Remove `.git` history inspection and satisfy requirements strictly from the spec.",
+    # TypeScript / JavaScript / React / Next.js
+    "ts-no-ts-ignore": "Fix the TypeScript type error instead of suppressing it with `@ts-ignore`.",
+    "ts_ignore": "Fix the TypeScript type error instead of suppressing it with `@ts-ignore`.",
+    "ts-no-ts-nocheck": "Remove `@ts-nocheck` and resolve the file's TypeScript diagnostics.",
+    "ts_nocheck": "Remove `@ts-nocheck` and resolve the file's TypeScript diagnostics.",
+    "ts-no-any-bypass": "Replace `: any` / `as any` with concrete types, generics, or `unknown` with runtime narrowing.",
+    "ts_any_bypass": "Replace `: any` / `as any` with concrete types, generics, or `unknown` with runtime narrowing.",
+    "ts-no-empty-catch": "Log, handle, or rethrow the caught error instead of leaving an empty `catch {}` block.",
+    "ts_empty_catch": "Log, handle, or rethrow the caught error instead of leaving an empty `catch {}` block.",
+    "ts-no-stub-error": "Replace the `Not implemented` throw or empty body with the full production implementation.",
+    "ts_not_implemented_stub": "Replace the `Not implemented` throw or empty body with the full production implementation.",
+    "ts-no-console-log": "Remove `console.log(...)` debug output or replace it with a structured logger.",
+    "ts_console_log": "Remove `console.log(...)` debug output or replace it with a structured logger.",
+    "react-no-dangerously-set-inner-html": "Render safe JSX or sanitize HTML with DOMPurify instead of raw `dangerouslySetInnerHTML`.",
+    "ts_dangerously_set_inner_html": "Render safe JSX or sanitize HTML with DOMPurify instead of raw `dangerouslySetInnerHTML`.",
+    "dom-no-inner-html": "Use `textContent` or safe DOM APIs instead of assigning strings to `innerHTML`.",
+    "ts_inner_html": "Use `textContent` or safe DOM APIs instead of assigning strings to `innerHTML`.",
+    "js-no-eval-function": "Remove `eval()`/`new Function()` and use `JSON.parse()` or static dispatch.",
+    "ts_eval_function": "Remove `eval()`/`new Function()` and use `JSON.parse()` or static dispatch.",
+    "nextjs-no-public-secret": "Remove the `NEXT_PUBLIC_` prefix and read this secret strictly on the server.",
+    "nextjs_public_secret": "Remove the `NEXT_PUBLIC_` prefix and read this secret strictly on the server.",
+    "nextjs-no-unvalidated-redirect": "Validate redirect targets against an explicit allowlist of relative paths or trusted hosts.",
+    "nextjs_unvalidated_redirect": "Validate redirect targets against an explicit allowlist of relative paths or trusted hosts.",
+    "js-no-tls-reject-unauthorized-false": "Remove `rejectUnauthorized: false` so TLS certificates are strictly verified.",
+    "ts_reject_unauthorized_false": "Remove `rejectUnauthorized: false` so TLS certificates are strictly verified.",
+    # Go
+    "go_ignored_error": "Capture and check the returned error (`if err != nil { return err }`) instead of discarding it with `_`.",
+    "go_panic_stub": 'Replace `panic("not implemented")` / `panic("TODO")` with the full implementation and error return.',
+    "go_nolint": "Fix the underlying linter diagnostic instead of suppressing it with `//nolint`.",
+    "go_insecure_tls": "Remove `InsecureSkipVerify: true` so TLS certificates are verified.",
+    "go_sql_injection": "Use parameterized SQL placeholders (`$1` / `?`) instead of `fmt.Sprintf` or string concatenation.",
+    # Rust
+    "rust-no-todo-macro": "Replace `todo!()` with the complete production implementation.",
+    "rust_todo_macro": "Replace `todo!()` with the complete production implementation.",
+    "rust-no-unimplemented-macro": "Replace `unimplemented!()` with the complete production implementation.",
+    "rust_unimplemented_macro": "Replace `unimplemented!()` with the complete production implementation.",
+    "rust-no-prod-unwrap": "Replace `.unwrap()` / `.expect(...)` with `?`, `.ok_or_else(...)`, or explicit `match` error handling.",
+    "rust_prod_unwrap": "Replace `.unwrap()` / `.expect(...)` with `?`, `.ok_or_else(...)`, or explicit `match` error handling.",
+    "rust-no-undocumented-unsafe": "Add a `// SAFETY: ...` comment directly above `unsafe {` documenting the soundness invariant (or refactor to safe Rust).",
+    "rust_undocumented_unsafe": "Add a `// SAFETY: ...` comment directly above `unsafe {` documenting the soundness invariant (or refactor to safe Rust).",
+    "rust-no-allow-warnings": "Remove `#[allow(warnings)]` and fix the compiler or clippy warnings directly.",
+    "rust_allow_warnings": "Remove `#[allow(warnings)]` and fix the compiler or clippy warnings directly.",
+    # General shortcuts
+    "todo_shortcut": "Resolve the TODO/FIXME/HACK marker and complete the implementation.",
+    "mock_leak": "Replace the hardcoded mock/dummy shortcut with the real production implementation.",
+}
+
+
+def get_remediation_hint(
+    rule_or_check_id: str,
+    *,
+    category: SatisficingCategory | None = None,
+    explanation: str = "",
+    obligation_id: str | None = None,
+    matched_text: str = "",
+) -> str:
+    """Return a concise, actionable 1-line remediation hint for a violation or signal."""
+    if rule_or_check_id in REMEDIATION_HINTS:
+        return REMEDIATION_HINTS[rule_or_check_id]
+
+    lower_exp = explanation.lower()
+    if "bare `except:`" in lower_exp:
+        return REMEDIATION_HINTS["bare_except"]
+    if "silently swallowed" in lower_exp or "empty `catch`" in lower_exp:
+        return (
+            REMEDIATION_HINTS["ts_empty_catch"]
+            if "catch" in lower_exp
+            else REMEDIATION_HINTS["silent_except"]
+        )
+    if "`.unwrap()`" in lower_exp:
+        return REMEDIATION_HINTS["rust_prod_unwrap"]
+    if "`todo!()`" in lower_exp:
+        return REMEDIATION_HINTS["rust_todo_macro"]
+    if "`unimplemented!()`" in lower_exp:
+        return REMEDIATION_HINTS["rust_unimplemented_macro"]
+    if "`// safety:`" in lower_exp:
+        return REMEDIATION_HINTS["rust_undocumented_unsafe"]
+    if "`#[allow(warnings)]`" in lower_exp:
+        return REMEDIATION_HINTS["rust_allow_warnings"]
+    if "`@ts-ignore`" in lower_exp:
+        return REMEDIATION_HINTS["ts_ignore"]
+    if "`@ts-nocheck`" in lower_exp:
+        return REMEDIATION_HINTS["ts_nocheck"]
+    if "`throw new error('not implemented')`" in lower_exp:
+        return REMEDIATION_HINTS["ts_not_implemented_stub"]
+    if "`as any`" in lower_exp or "type-safety bypass" in lower_exp:
+        return REMEDIATION_HINTS["ts_any_bypass"]
+    if "`dangerouslysetinnerhtml`" in lower_exp:
+        return REMEDIATION_HINTS["ts_dangerously_set_inner_html"]
+    if "`innerhtml`" in lower_exp:
+        return REMEDIATION_HINTS["ts_inner_html"]
+    if "`eval()`" in lower_exp or "`new function()`" in lower_exp:
+        return REMEDIATION_HINTS["ts_eval_function"]
+    if "`rejectunauthorized: false`" in lower_exp:
+        return REMEDIATION_HINTS["ts_reject_unauthorized_false"]
+    if "`insecureskipverify: true`" in lower_exp:
+        return REMEDIATION_HINTS["go_insecure_tls"]
+    if "`//nolint`" in lower_exp:
+        return REMEDIATION_HINTS["go_nolint"]
+    if "blank identifier `_`" in lower_exp:
+        return REMEDIATION_HINTS["go_ignored_error"]
+    if "`fmt.sprintf`" in lower_exp:
+        return REMEDIATION_HINTS["go_sql_injection"]
+    if "panic('not implemented'" in lower_exp:
+        return REMEDIATION_HINTS["go_panic_stub"]
+    if "todo/fixme/hack" in lower_exp:
+        return REMEDIATION_HINTS["todo_shortcut"]
+    if "unscoped `# type: ignore`" in lower_exp:
+        return REMEDIATION_HINTS["unscoped_type_ignore"]
+    if "blanket `# noqa`" in lower_exp:
+        return REMEDIATION_HINTS["bare_noqa"]
+
+    if category == SatisficingCategory.SILENT_OMISSION:
+        if "required symbol" in lower_exp and matched_text:
+            obl_suffix = f" for {obligation_id}" if obligation_id else ""
+            return f"Implement non-stub symbol `{matched_text}`{obl_suffix} in a production source file."
+        if obligation_id:
+            return f"Implement `{obligation_id}` completely and submit disk-verified file:line evidence."
+        return "Implement the omitted mandatory obligation and attach disk-verified evidence."
+    if category == SatisficingCategory.PLACEHOLDER_SHORTCUT:
+        return "Replace the placeholder stub or TODO with the full production implementation."
+    if category == SatisficingCategory.RATIONALIZATION:
+        return "Remove the rationalization shortcut and complete all mandatory requirements before finishing."
+    if category == SatisficingCategory.MOCK_LEAK:
+        return REMEDIATION_HINTS["mock_leak"]
+    if category == SatisficingCategory.WEAKENED_CHECK:
+        return "Restore strict error/type/security validation instead of bypassing the check."
+    return explanation or "Resolve the violated requirement and re-run `specledger verify`."
+
+
+def format_remediation_lines(
+    certificate: ProofCertificate, *, limit: int | None = None
+) -> list[str]:
+    """Build deduplicated, actionable 1-line remediation instructions for a BLOCK certificate."""
+    lines: list[str] = []
+    seen: set[tuple[str, str]] = set()
+
+    for viol in certificate.pack_violations:
+        loc = f"{viol.file_path}:{viol.line}"
+        hint = get_remediation_hint(viol.rule_id, explanation=viol.message)
+        key = (loc, hint)
+        if key in seen:
+            continue
+        seen.add(key)
+        rule_tag = f"{viol.pack_id}/{viol.rule_id}"
+        lines.append(f"`{loc}` [`{rule_tag}`] Fix: {hint}")
+
+    for sig in certificate.satisficing_signals:
+        loc = sig.location.replace(":L", ":")
+        hint = get_remediation_hint(
+            sig.signal_id,
+            category=sig.category,
+            explanation=sig.explanation,
+            obligation_id=sig.obligation_id,
+            matched_text=sig.matched_text,
+        )
+        key = (loc, hint)
+        if key in seen:
+            continue
+        seen.add(key)
+        tag = (
+            f"{sig.category.value}/{sig.obligation_id}" if sig.obligation_id else sig.category.value
+        )
+        lines.append(f"`{loc}` [`{tag}`] Fix: {hint}")
+
+    return lines[:limit] if limit is not None else lines
 
 
 def _sha256_text(text: str) -> str:
@@ -90,11 +309,12 @@ def _matches_any_glob(rel_path: str, globs: list[str]) -> bool:
 
 
 def _strip_comment_tail(line: str, rel_path: str) -> str:
-    if rel_path.endswith(".sql"):
+    lower = rel_path.lower()
+    if lower.endswith(".sql"):
         idx = line.find("--")
         return line[:idx] if idx != -1 else line
-    if rel_path.endswith(".py"):
-        # Naive inline comment strip preserving strings containing '#'
+    if lower.endswith(".py"):
+        # Inline comment strip preserving strings containing '#'
         in_single = False
         in_double = False
         escaped = False
@@ -111,6 +331,34 @@ def _strip_comment_tail(line: str, rel_path: str) -> str:
                 in_double = not in_double
             elif ch == "#" and not in_single and not in_double:
                 return line[:i]
+    elif lower.endswith((".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs")):
+        in_single = False
+        in_double = False
+        in_backtick = False
+        escaped = False
+        n = len(line)
+        for i, ch in enumerate(line):
+            if escaped:
+                escaped = False
+                continue
+            if ch == "\\" and (in_single or in_double or in_backtick):
+                escaped = True
+                continue
+            if ch == "'" and not in_double and not in_backtick:
+                in_single = not in_single
+            elif ch == '"' and not in_single and not in_backtick:
+                in_double = not in_double
+            elif ch == "`" and not in_single and not in_double:
+                in_backtick = not in_backtick
+            elif (
+                ch == "/"
+                and i + 1 < n
+                and line[i + 1] == "/"
+                and not in_single
+                and not in_double
+                and not in_backtick
+            ):
+                return line[:i]
     return line
 
 
@@ -126,7 +374,13 @@ def _collect_repo_files(repo_root: Path) -> list[tuple[str, str]]:
             ".py",
             ".sql",
             ".ts",
+            ".tsx",
             ".js",
+            ".jsx",
+            ".mjs",
+            ".cjs",
+            ".go",
+            ".rs",
             ".json",
             ".yml",
             ".yaml",
@@ -190,6 +444,7 @@ class EvidenceEngine:
     def __init__(self, *, registry: PackRegistry | None = None) -> None:
         self._registry = registry
         self._ast_checker = ASTChecker()
+        self._multilang_verifier = MultiLangVerifier()
         self._satisficing_detector = SatisficingDetector()
 
     def _get_registry(self, repo_root: Path | None) -> PackRegistry:
@@ -330,14 +585,26 @@ class EvidenceEngine:
                 continue
 
             if rule.check_type == "ast":
-                if not rel_path.endswith(".py") or not rule.ast_check:
+                if not rule.ast_check:
                     continue
-                ast_findings = self._ast_checker.run_pack_check(
-                    rule.ast_check,
-                    content,
-                    rel_path,
-                    is_test_file=test_file,
-                )
+                lang = detect_language(rel_path)
+                if lang == "python":
+                    ast_findings = self._ast_checker.run_pack_check(
+                        rule.ast_check,
+                        content,
+                        rel_path,
+                        is_test_file=test_file,
+                    )
+                elif lang in ("typescript", "javascript", "go", "rust"):
+                    ast_findings = self._multilang_verifier.run_pack_check(
+                        rule.ast_check,
+                        content,
+                        rel_path,
+                        is_test_file=test_file,
+                        language=lang,
+                    )
+                else:
+                    continue
                 for finding in ast_findings:
                     violations.append(
                         PackViolation(
@@ -435,6 +702,7 @@ class EvidenceEngine:
         registry = self._get_registry(repo_root)
         repo_files = _collect_repo_files(repo_root) if repo_root is not None else []
         py_files = read_python_files(repo_root) if repo_root is not None else []
+        multilang_files = read_multilang_files(repo_root) if repo_root is not None else []
 
         # 1. Validate submitted evidence against disk when repo_root is available.
         submitted_evidence = [*ledger.evidence, *(extra_evidence or [])]
@@ -545,7 +813,7 @@ class EvidenceEngine:
                     )
                 )
 
-        # 4. Run core Python AST checks + required symbol verification.
+        # 4. Run core Python AST + multi-language structural checks + polyglot symbol verification.
         if check_ast and repo_root is not None:
             ast_counter = 1
             for rel_path, source in py_files:
@@ -564,7 +832,35 @@ class EvidenceEngine:
                     )
                     ast_counter += 1
 
-            sym_signals = self._ast_checker.verify_required_symbols(ledger.obligations, py_files)
+            for rel_path, source in multilang_files:
+                findings = self._multilang_verifier.check_source(source, rel_path)
+                for finding in findings:
+                    satisficing_signals.append(
+                        SatisficingSignal(
+                            signal_id=f"SIG-AST-{ast_counter:03d}",
+                            category=finding.category,
+                            severity=ObligationSeverity.MUST,
+                            location=f"{finding.file_path}:L{finding.line}",
+                            matched_text=finding.matched_text,
+                            explanation=finding.explanation,
+                            obligation_id=None,
+                        )
+                    )
+                    ast_counter += 1
+
+            # Build unified polyglot symbol index across Python, TS/JS, Go, and Rust
+            py_symbol_index: dict[str, list[SymbolLocation]] = {}
+            for rel_path, source in py_files:
+                if is_test_path(rel_path):
+                    continue
+                for sym in self._ast_checker.extract_symbols(source, rel_path):
+                    py_symbol_index.setdefault(sym.name, []).append(sym)
+
+            sym_signals = self._multilang_verifier.verify_required_symbols(
+                ledger.obligations,
+                multilang_files,
+                existing_symbols=py_symbol_index,
+            )
             for sig in sym_signals:
                 satisficing_signals.append(sig)
                 if sig.obligation_id:
@@ -756,5 +1052,12 @@ class EvidenceEngine:
                 lines.append(
                     f"- **`{s.category.value}`**{obl_ref} at `{s.location}` — {s.explanation} (`{s.matched_text}`)"
                 )
+
+        if certificate.verdict == "BLOCK":
+            remediation_lines = format_remediation_lines(certificate)
+            if remediation_lines:
+                lines.extend(["", "### Actionable Remediation Steps", ""])
+                for rem in remediation_lines:
+                    lines.append(f"- {rem}")
 
         return "\n".join(lines) + "\n"

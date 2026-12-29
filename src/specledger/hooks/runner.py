@@ -11,7 +11,7 @@ from typing import Any
 from specledger.compiler import SpecCompiler
 from specledger.storage import DEFAULT_DB_RELPATH, LedgerStore
 from specledger.types import ProofCertificate
-from specledger.verifier.evidence_engine import EvidenceEngine
+from specledger.verifier.evidence_engine import EvidenceEngine, format_remediation_lines
 
 
 @dataclass(frozen=True)
@@ -149,15 +149,11 @@ def run_hook_check(
                         ),
                         certificate=cert,
                     )
-                reasons: list[str] = []
-                for sig in cert.satisficing_signals[:8]:
-                    reasons.append(f"- [{sig.category.value}] {sig.location}: {sig.explanation}")
-                for viol in cert.pack_violations[:8]:
-                    reasons.append(
-                        f"- [{viol.pack_id}/{viol.rule_id}] {viol.file_path}:{viol.line}: {viol.message}"
-                    )
+                remediations = format_remediation_lines(cert, limit=12)
                 detail = (
-                    "\n".join(reasons) if reasons else "- Missing mandatory obligation evidence."
+                    "\n".join(f"- {line}" for line in remediations)
+                    if remediations
+                    else "- Missing mandatory obligation evidence."
                 )
                 return HookCheckResult(
                     exit_code=2,
@@ -165,7 +161,8 @@ def run_hook_check(
                     message=(
                         f"SpecLedger BLOCK ({cert.obligations_missing} missing, "
                         f"{cert.obligations_violated} violated, "
-                        f"{len(cert.satisficing_signals)} satisficing signal(s)):\n{detail}"
+                        f"{len(cert.satisficing_signals)} satisficing signal(s), "
+                        f"{len(cert.pack_violations)} pack violation(s)):\n{detail}"
                     ),
                     certificate=cert,
                 )
@@ -190,16 +187,13 @@ def run_hook_check(
             message=f"SpecLedger PASS (baseline hygiene guard, digest {cert.certificate_hash[:12]}).",
             certificate=cert,
         )
-    reasons = [
-        f"- [{s.category.value}] {s.location}: {s.explanation}"
-        for s in cert.satisficing_signals[:8]
-    ] + [
-        f"- [{v.pack_id}/{v.rule_id}] {v.file_path}:{v.line}: {v.message}"
-        for v in cert.pack_violations[:8]
-    ]
+    remediations = format_remediation_lines(cert, limit=12)
     return HookCheckResult(
         exit_code=2,
         verdict="BLOCK",
-        message="SpecLedger BLOCK (baseline anti-satisficing guard):\n" + "\n".join(reasons),
+        message=(
+            "SpecLedger BLOCK (baseline anti-satisficing guard):\n"
+            + "\n".join(f"- {line}" for line in remediations)
+        ),
         certificate=cert,
     )

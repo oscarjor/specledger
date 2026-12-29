@@ -1,0 +1,83 @@
+{
+  "id": "react-nextjs-security",
+  "name": "React & Next.js Security Pack",
+  "version": "0.1.0",
+  "description": "Blocks dangerouslySetInnerHTML, innerHTML, eval/new Function, client-side NEXT_PUBLIC_ secret leaks, unvalidated redirects, and rejectUnauthorized: false.",
+  "domain": "security",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["react", "nextjs", "typescript", "security", "xss"],
+  "rules": [
+    {
+      "id": "react-no-dangerously-set-inner-html",
+      "title": "No `dangerouslySetInnerHTML` XSS sinks",
+      "description": "React components MUST NOT render raw HTML via `dangerouslySetInnerHTML` without explicit sanitization and waiver.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "ts_dangerously_set_inner_html",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "`dangerouslySetInnerHTML` detected; render safe JSX or sanitize HTML explicitly."
+    },
+    {
+      "id": "dom-no-inner-html",
+      "title": "No direct `innerHTML` DOM assignments",
+      "description": "Frontend modules MUST NOT assign strings directly to `.innerHTML`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "ts_inner_html",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Direct `innerHTML` assignment exposes DOM XSS; use `textContent` or safe DOM APIs."
+    },
+    {
+      "id": "js-no-eval-function",
+      "title": "No dynamic `eval()` or `new Function()` execution",
+      "description": "JavaScript and TypeScript code MUST NOT invoke `eval()` or `new Function()`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "ts_eval_function",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Dynamic `eval()` or `new Function()` execution detected."
+    },
+    {
+      "id": "nextjs-no-public-secret",
+      "title": "No secret or private keys exposed via `NEXT_PUBLIC_` env vars",
+      "description": "Next.js apps MUST NOT expose secrets, private keys, passwords, or service tokens under `NEXT_PUBLIC_*`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "nextjs_public_secret",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Sensitive `NEXT_PUBLIC_*` secret/key env var exposed to client bundles; keep secrets server-only."
+    },
+    {
+      "id": "nextjs-no-unvalidated-redirect",
+      "title": "No unvalidated open redirects from query or request parameters",
+      "description": "Next.js routes and handlers MUST NOT redirect directly to untrusted `searchParams` or `req.query` values.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "nextjs_unvalidated_redirect",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Unvalidated open redirect from request/query parameters detected; validate against an allowlist."
+    },
+    {
+      "id": "js-no-tls-reject-unauthorized-false",
+      "title": "No disabled TLS verification (`rejectUnauthorized: false`)",
+      "description": "Node.js / Next.js HTTP clients MUST NOT disable TLS validation with `rejectUnauthorized: false`.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "ts_reject_unauthorized_false",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "`rejectUnauthorized: false` disables TLS certificate validation."
+    }
+  ]
+}

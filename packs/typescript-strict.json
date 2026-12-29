@@ -1,0 +1,83 @@
+{
+  "id": "typescript-strict",
+  "name": "TypeScript Strict Engineering Pack",
+  "version": "0.1.0",
+  "description": "Blocks @ts-ignore, @ts-nocheck, : any / as any type bypasses, empty catch blocks, NotImplemented stubs, and console.log debug leaks in production TS/JS.",
+  "domain": "typescript",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["typescript", "javascript", "typing", "reliability"],
+  "rules": [
+    {
+      "id": "ts-no-ts-ignore",
+      "title": "No `@ts-ignore` type-check suppressions",
+      "description": "TypeScript code MUST NOT suppress compiler diagnostics with `@ts-ignore`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "ts_ignore",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "`@ts-ignore` suppresses TypeScript type checking; fix the underlying type error instead."
+    },
+    {
+      "id": "ts-no-ts-nocheck",
+      "title": "No `@ts-nocheck` file-wide type disabling",
+      "description": "TypeScript modules MUST NOT disable type checking across a file with `@ts-nocheck`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "ts_nocheck",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "`@ts-nocheck` disables TypeScript checking for the entire file."
+    },
+    {
+      "id": "ts-no-any-bypass",
+      "title": "No `: any` or `as any` type-safety bypasses",
+      "description": "Production TypeScript code MUST NOT escape static typing with `: any`, `<any>`, or `as any`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "ts_any_bypass",
+      "file_globs": ["**/*.ts", "**/*.tsx"],
+      "ignore_test_files": true,
+      "message": "Type-safety bypass (`: any` / `as any`) detected; use concrete types, generics, or `unknown` with narrowing."
+    },
+    {
+      "id": "ts-no-empty-catch",
+      "title": "No empty `catch {}` error swallowing",
+      "description": "Production TS/JS code MUST NOT silently swallow exceptions inside empty `catch {}` or `catch (e) {}` blocks.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "ts_empty_catch",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Empty `catch` block silently swallows errors; log, handle, or rethrow the error."
+    },
+    {
+      "id": "ts-no-stub-error",
+      "title": "No placeholder `throw new Error('Not implemented')` or empty function stubs",
+      "description": "Production TS/JS functions MUST NOT be stubbed with empty bodies or `throw new Error('Not implemented')`.",
+      "severity": "FORBIDDEN",
+      "kind": "REQUIREMENT",
+      "check_type": "ast",
+      "ast_check": "ts_not_implemented_stub",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "Placeholder stub (`throw new Error('Not implemented')` or empty function body) detected."
+    },
+    {
+      "id": "ts-no-console-log",
+      "title": "No `console.log` debug leaks in production routes and modules",
+      "description": "Production TS/JS modules MUST NOT leave `console.log(...)` debug calls in committed code.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "ts_console_log",
+      "file_globs": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx", "**/*.mjs"],
+      "ignore_test_files": true,
+      "message": "`console.log(...)` debug leak detected in production code; remove or use a structured logger."
+    }
+  ]
+}

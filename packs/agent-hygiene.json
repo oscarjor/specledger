@@ -39,7 +39,17 @@
       "check_type": "regex",
       "pattern": "(?:#|//|--)\\s*[^\\n]*(?:for simplicity|simplified implementation|left as a?\\s*follow[- ]?up|skipped for now|omitted edge case|stubbed out|good enough for now|placeholder implementation|assuming happy path)",
       "case_insensitive": true,
-      "file_globs": ["**/*.py", "**/*.sql", "**/*.ts", "**/*.js"],
+      "file_globs": [
+        "**/*.py",
+        "**/*.sql",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.jsx",
+        "**/*.mjs",
+        "**/*.go",
+        "**/*.rs"
+      ],
       "message": "Rationalization shortcut comment detected in source code."
     },
     {

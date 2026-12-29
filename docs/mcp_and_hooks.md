@@ -1,6 +1,6 @@
 # MCP Server & Agent Hooks Guide
 
-SpecLedger ships with a **zero-dependency JSON-RPC 2.0 stdio MCP server** and **plug-and-play hooks** for Claude Code, Cursor, Codex, Gemini CLI, git `pre-commit`, and GitHub Actions.
+SpecLedger ships with a **zero-dependency JSON-RPC 2.0 stdio MCP server** and **plug-and-play hooks** for Claude Code, Cursor, Codex, Gemini CLI, git `pre-commit`, and GitHub Actions — supporting **polyglot repositories (Python, TypeScript/JS, Go, Rust)** and **8 built-in Community Obligation Packs**.
 
 ---
 
@@ -23,7 +23,7 @@ specledger mcp serve --repo /path/to/repo --db /path/to/repo/.specledger/ledger.
 | `specledger_compile_spec` | Compile Markdown or `.specledger.json` + Obligation Packs into the active Requirement Ledger. |
 | `specledger_list_obligations` | List obligations in the active (or specified) ledger, optionally filtered by status. |
 | `specledger_submit_evidence` | Link an obligation (`OBL-001`) to `file_path:line_start-line_end`, validate lines on disk, and record SHA-256 `snippet_hash`. |
-| `specledger_verify_completion` | Run full AST + Obligation Packs + Satisficing Detector + Evidence checks and return a tamper-evident SHA-256 `ProofCertificate`. |
+| `specledger_verify_completion` | Run polyglot AST/structural checks (Python, TS/JS, Go, Rust) + 8 Obligation Packs + Satisficing Detector + Evidence checks and return a tamper-evident SHA-256 `ProofCertificate` with 1-line remediation steps. |
 | `specledger_audit_summary` | Audit an agent summary, commit message, or PR description for specification-satisficing rationalizations. |
 | `specledger_list_packs` | Inspect all available built-in and repo-local Obligation Packs and rules. |
 
@@ -38,7 +38,15 @@ specledger mcp serve --repo /path/to/repo --db /path/to/repo/.specledger/ledger.
 
 ### `specledger hook check`
 
-Exits with code **`0`** on `PASS` and code **`2`** on `BLOCK` (printing exact missing obligations, pack violations, and satisficing signals to `stderr` so Claude Code / Cursor / Gemini CLI immediately self-corrects).
+Exits with code **`0`** on `PASS` and code **`2`** on `BLOCK` — printing **actionable 1-line remediation steps** (`file:line [rule-id] Fix: <concrete hint>`) to `stderr` so Claude Code / Cursor / Gemini CLI can immediately repair violations across Python, TypeScript/JS, Go, and Rust files in a single turn.
+
+Example blocked diagnostic output:
+
+```text
+SpecLedger BLOCK (0 missing, 2 violated, 2 satisficing signal(s), 2 pack violation(s)):
+- `src/lib.rs:2` [`rust-safe/rust-no-prod-unwrap`] Fix: Replace `.unwrap()` / `.expect(...)` with `?`, `.ok_or_else(...)`, or explicit `match` error handling.
+- `src/app.py:4` [`python-strict/py-bare-except`] Fix: Replace bare `except:` with a specific exception type and log or re-raise.
+```
 
 ```bash
 # Audit Claude Code / Cursor / Gemini CLI Stop or PreToolUse JSON payload from stdin

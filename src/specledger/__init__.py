@@ -18,12 +18,16 @@ from specledger.types import (
 from specledger.verifier import (
     ASTChecker,
     EvidenceEngine,
+    MultiLangVerifier,
     SatisficingDetector,
     compute_certificate_hash,
+    detect_language,
+    format_remediation_lines,
+    get_remediation_hint,
     verify_certificate_integrity,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
     "ASTChecker",
@@ -32,6 +36,7 @@ __all__ = [
     "LLMCompilerHook",
     "Ledger",
     "LedgerStore",
+    "MultiLangVerifier",
     "Obligation",
     "ObligationKind",
     "ObligationPack",
@@ -47,6 +52,9 @@ __all__ = [
     "SpecCompiler",
     "__version__",
     "compute_certificate_hash",
+    "detect_language",
+    "format_remediation_lines",
     "get_default_registry",
+    "get_remediation_hint",
     "verify_certificate_integrity",
 ]
