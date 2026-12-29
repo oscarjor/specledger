@@ -55,14 +55,37 @@ class SymbolLocation:
 
 
 def is_test_path(rel_path: str) -> bool:
-    """Return True if a relative path belongs to a test suite or test module."""
+    """Return True if a relative path belongs to a Python, TS/JS, Go, or Rust test file."""
     normalized = rel_path.replace("\\", "/")
     parts = normalized.split("/")
     filename = parts[-1]
-    if any(p in ("tests", "test", "__tests__") for p in parts[:-1]):
+    lower_name = filename.lower()
+    if any(p in ("tests", "test", "__tests__", "__mocks__") for p in parts[:-1]):
         return True
-    return (
-        filename.startswith("test_") or filename.endswith("_test.py") or filename == "conftest.py"
+    if (
+        filename.startswith("test_")
+        or filename.endswith("_test.py")
+        or filename == "conftest.py"
+        or filename.endswith("_test.go")
+        or filename.endswith("_test.rs")
+    ):
+        return True
+    return any(
+        lower_name.endswith(suffix)
+        for suffix in (
+            ".test.ts",
+            ".test.tsx",
+            ".test.js",
+            ".test.jsx",
+            ".test.mjs",
+            ".test.cjs",
+            ".spec.ts",
+            ".spec.tsx",
+            ".spec.js",
+            ".spec.jsx",
+            ".spec.mjs",
+            ".spec.cjs",
+        )
     )
 
 

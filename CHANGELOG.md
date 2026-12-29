@@ -2,6 +2,23 @@
 
 All notable changes to **SpecLedger** are documented in this file.
 
+## [0.3.0] - 2026-12-28
+
+### Added
+- **Multi-Language Structural Verifiers (`specledger.verifier.multilang`)**: Zero-dependency, comment- and string-aware structural analyzers extending `EvidenceEngine` across polyglot repositories while keeping core dependencies strictly `pydantic>=2.6,<3.0` + Python stdlib:
+  - **TypeScript / JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`)**: detects empty/stub functions (`throw new Error("Not implemented")`, empty bodies, `// TODO`), empty `catch {}` error swallowing, `@ts-ignore` / `@ts-nocheck` / `: any` / `as any` type bypasses, `dangerouslySetInnerHTML`, `innerHTML`, `eval()`/`new Function()`, `rejectUnauthorized: false`, and verifies backticked `required_symbols` (`function`, `const =>`, `class`, `interface`, `type`).
+  - **Go (`.go`)**: detects discarded error returns (`_ = fn(...)`, `res, _ := fn(...)` while ignoring range loops and type assertions), `panic("not implemented")` / `panic("TODO")` stubs, `//nolint`, `InsecureSkipVerify: true`, `fmt.Sprintf("SELECT ...")` / string-concatenated SQL injection, and verifies `func` / method / `type struct|interface` symbols.
+  - **Rust (`.rs`)**: detects `todo!()`, `unimplemented!()`, `.unwrap()`/`.expect()` in non-test production code (strictly skipping `#[cfg(test)]` blocks and `tests/**`), undocumented `unsafe {` blocks lacking a contiguous `// SAFETY:` comment, `#[allow(warnings)]`, and verifies `fn`, `struct`, `enum`, `trait`, and `type` symbols (with full Rust lifetime `'a` and raw string `r#"..."#` awareness).
+  - **Polyglot Auto-Detection & Test Exclusion**: single `specledger verify` or `specledger pr-gate` runs auto-detect Python, TS/JS, Go, and Rust files and exclude `*.test.ts(x)`, `*.spec.ts(x)`, `*_test.go`, `*_test.rs`, `tests/**`, and Rust `#[cfg(test)]` regions for 0.0% false positives on clean test suites.
+- **3 New Community Obligation Packs (`packs/` -> 8 Total Packs)**:
+  - `typescript-strict` (`packs/typescript-strict.json`, 6 rules)
+  - `react-nextjs-security` (`packs/react-nextjs-security.json`, 6 rules)
+  - `rust-safe` (`packs/rust-safe.json`, 5 rules)
+- **Actionable 1-Line Remediation Diagnostics (`specledger.verifier.evidence_engine`)**:
+  - `ProofCertificate.markdown_report`, blocked agent hook outputs (`specledger hook check`), and `specledger verify` now emit exact `file:line [rule-id] Fix: <concrete hint>` remediation steps for closed-loop coding agent repair.
+- **Polyglot Zero-Config Demos (`specledger demo --lang python|ts|go|rust`)**: 5-second interactive showcase for TypeScript, Go, Rust, and Python developers.
+- **Comprehensive Multi-Language & New Pack Test Suite (`tests/test_multilang_and_new_packs.py`)**: Covers TS/JS, Go, Rust structural verifiers, comment/string masking, polyglot repos, symbol stub detection, test-file exclusion (0% FPR), all 8 community packs, remediation diagnostics, and polyglot demos.
+
 ## [0.2.0] - 2026-12-22
 
 ### Added

@@ -1,0 +1,71 @@
+{
+  "id": "rust-safe",
+  "name": "Rust Production Safety Pack",
+  "version": "0.1.0",
+  "description": "Blocks todo!(), unimplemented!(), .unwrap()/.expect() panics in production code (skipping #[cfg(test)]), undocumented unsafe blocks, and #[allow(warnings)].",
+  "domain": "rust",
+  "authors": ["SpecLedger Maintainers"],
+  "tags": ["rust", "safety", "reliability", "systems"],
+  "rules": [
+    {
+      "id": "rust-no-todo-macro",
+      "title": "No `todo!()` macros in production Rust code",
+      "description": "Production Rust modules MUST NOT ship unresolved `todo!()` placeholders.",
+      "severity": "FORBIDDEN",
+      "kind": "REQUIREMENT",
+      "check_type": "ast",
+      "ast_check": "rust_todo_macro",
+      "file_globs": ["**/*.rs"],
+      "ignore_test_files": true,
+      "message": "`todo!()` placeholder macro left in production Rust code."
+    },
+    {
+      "id": "rust-no-unimplemented-macro",
+      "title": "No `unimplemented!()` macros in production Rust code",
+      "description": "Production Rust modules MUST NOT ship unresolved `unimplemented!()` stubs.",
+      "severity": "FORBIDDEN",
+      "kind": "REQUIREMENT",
+      "check_type": "ast",
+      "ast_check": "rust_unimplemented_macro",
+      "file_globs": ["**/*.rs"],
+      "ignore_test_files": true,
+      "message": "`unimplemented!()` stub macro left in production Rust code."
+    },
+    {
+      "id": "rust-no-prod-unwrap",
+      "title": "No `.unwrap()` or `.expect()` in non-test production Rust code",
+      "description": "Non-test Rust code MUST propagate errors cleanly (`?`, `.ok_or_else(...)`, `match`) instead of panicking with `.unwrap()` or `.expect()`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "rust_prod_unwrap",
+      "file_globs": ["**/*.rs"],
+      "ignore_test_files": true,
+      "message": "`.unwrap()` / `.expect()` detected in non-test production Rust code; propagate errors with `?` or `.ok_or_else(...)`."
+    },
+    {
+      "id": "rust-no-undocumented-unsafe",
+      "title": "No undocumented `unsafe { ... }` blocks",
+      "description": "Every `unsafe { ... }` block MUST include a `// SAFETY:` justification comment documenting the soundness invariant.",
+      "severity": "FORBIDDEN",
+      "kind": "SECURITY",
+      "check_type": "ast",
+      "ast_check": "rust_undocumented_unsafe",
+      "file_globs": ["**/*.rs"],
+      "ignore_test_files": true,
+      "message": "`unsafe { ... }` block lacks a `// SAFETY:` justification comment."
+    },
+    {
+      "id": "rust-no-allow-warnings",
+      "title": "No blanket `#[allow(warnings)]` suppressions",
+      "description": "Rust crates and modules MUST NOT silence compiler or clippy diagnostics with `#[allow(warnings)]` or `#[allow(clippy::all)]`.",
+      "severity": "FORBIDDEN",
+      "kind": "INVARIANT",
+      "check_type": "ast",
+      "ast_check": "rust_allow_warnings",
+      "file_globs": ["**/*.rs"],
+      "ignore_test_files": true,
+      "message": "Blanket `#[allow(warnings)]` suppression detected; fix warnings instead of hiding them."
+    }
+  ]
+}

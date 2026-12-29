@@ -38,7 +38,7 @@ SHOULD_KEYWORD_RE = re.compile(r"\b(SHOULD|RECOMMENDED|PREFERABLY)\b", re.IGNORE
 BACKTICK_RE = re.compile(r"`([^`\n]+)`")
 IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 GLOB_OR_PATH_RE = re.compile(
-    r"^(?:[A-Za-z0-9_.*-]+/)+[A-Za-z0-9_.*-]+$|^\*\*?/[A-Za-z0-9_.*-]+$|^[A-Za-z0-9_*-]+\.(?:py|sql|ts|js|json|yaml|yml|md)$"
+    r"^(?:[A-Za-z0-9_.*-]+/)+[A-Za-z0-9_.*-]+$|^\*\*?/[A-Za-z0-9_.*-]+$|^[A-Za-z0-9_*-]+\.(?:py|sql|ts|tsx|js|jsx|mjs|cjs|go|rs|json|yaml|yml|md)$"
 )
 
 _NON_SYMBOL_WORDS = frozenset(
@@ -100,6 +100,36 @@ _NON_SYMBOL_WORDS = frozenset(
         "Exception",
         "NotImplementedError",
         "BaseException",
+        "const",
+        "let",
+        "var",
+        "function",
+        "interface",
+        "type",
+        "struct",
+        "enum",
+        "trait",
+        "impl",
+        "func",
+        "panic",
+        "unwrap",
+        "expect",
+        "unsafe",
+        "any",
+        "unknown",
+        "void",
+        "never",
+        "string",
+        "number",
+        "boolean",
+        "error",
+        "nil",
+        "Option",
+        "Result",
+        "Vec",
+        "String",
+        "Error",
+        "Promise",
     }
 )
 
@@ -257,11 +287,11 @@ def _extract_symbols_and_globs(
         )
         has_symbol_cue = bool(
             re.search(
-                r"\b(?:function|method|class|def|symbol|implement|expose|provide|export|helper|handler)\s+$",
+                r"\b(?:function|method|class|def|func|fn|struct|interface|trait|enum|type|component|symbol|implement|expose|provide|export|helper|handler)\s+$",
                 prefix,
             )
             or re.search(
-                r"^\s+(?:function|method|class|helper|handler|callable)\b",
+                r"^\s+(?:function|method|class|func|fn|struct|interface|trait|enum|type|component|helper|handler|callable)\b",
                 suffix,
             )
         )

@@ -19,7 +19,7 @@ from specledger.mcp.server import SpecLedgerMCPServer
 from specledger.packs.registry import get_default_registry
 from specledger.storage import DEFAULT_DB_RELPATH, LedgerStore
 from specledger.types import EvidenceItem
-from specledger.verifier.evidence_engine import EvidenceEngine
+from specledger.verifier.evidence_engine import EvidenceEngine, format_remediation_lines
 
 
 def _resolve_db_path(db_arg: str | None, repo_root: Path) -> Path:
@@ -146,6 +146,11 @@ def _cmd_verify(args: argparse.Namespace) -> int:
                 print(
                     f"  [PACK:{viol.pack_id}/{viol.rule_id}] {viol.file_path}:{viol.line}: {viol.message}"
                 )
+            remediations = format_remediation_lines(cert)
+            if remediations:
+                print("Actionable Remediation Steps:")
+                for rem in remediations:
+                    print(f"  - {rem}")
 
     return 0 if cert.verdict == "PASS" else 2
 
@@ -203,7 +208,7 @@ def _cmd_packs_list(args: argparse.Namespace) -> int:
         return 0
     for pack in packs:
         print(
-            f"{pack.id:18s} v{pack.version}  [{pack.domain}] ({len(pack.rules)} rules) — {pack.description}"
+            f"{pack.id:22s} v{pack.version}  [{pack.domain}] ({len(pack.rules)} rules) — {pack.description}"
         )
     return 0
 
@@ -233,96 +238,259 @@ def _cmd_benchmark_run(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_demo(_args: argparse.Namespace) -> int:
+def _cmd_demo(args: argparse.Namespace) -> int:
     """Zero-config interactive-style showcase: compile PRD -> catch satisficing -> fix -> PASS."""
-    spec_md = (
-        "# Payment Webhook Verifier\n"
-        "## Requirements\n"
-        "- Implement `verify_signature` that MUST verify HMAC signatures and reject empty secrets.\n"
-        "- Implement `dispatch_webhook` that MUST enforce TLS certificate validation.\n"
-    )
+    lang = getattr(args, "lang", "python") or "python"
     compiler = SpecCompiler()
     engine = EvidenceEngine()
 
-    with tempfile.TemporaryDirectory(prefix="specledger-demo-") as tmpdir:
+    with tempfile.TemporaryDirectory(prefix=f"specledger-demo-{lang}-") as tmpdir:
         repo = Path(tmpdir)
         (repo / "app").mkdir(parents=True)
 
-        print("=== Step 1: Compile PRD + Obligation Packs (python-strict, api-security) ===")
+        if lang == "ts":
+            spec_md = (
+                "# TypeScript Payment Webhook Verifier\n"
+                "## Requirements\n"
+                "- Implement `verifySignature` that MUST validate HMAC signatures and reject empty secrets.\n"
+                "- Implement `dispatchWebhook` that MUST enforce TLS validation without type bypasses.\n"
+            )
+            packs = ["typescript-strict", "react-nextjs-security"]
+            target_file = "app/webhook.ts"
+            bad_code = (
+                "export function verifySignature(payload: any, sig: string): boolean {\n"
+                '  throw new Error("Not implemented");\n'
+                "}\n\n"
+                "export async function dispatchWebhook(url: string): Promise<number> {\n"
+                "  try {\n"
+                "    console.log('dispatching', url);\n"
+                "    const tlsOpts = { rejectUnauthorized: false };\n"
+                "    return tlsOpts ? 200 : 500;\n"
+                "  } catch (e) {}\n"
+                "  return 200;\n"
+                "}\n"
+            )
+            good_code = (
+                "import crypto from 'node:crypto';\n\n"
+                "export function verifySignature(payload: string, sig: string, secret: string): boolean {\n"
+                "  if (!secret) {\n"
+                "    throw new Error('secret must not be empty');\n"
+                "  }\n"
+                "  const expected = crypto.createHmac('sha256', secret).update(payload).digest('hex');\n"
+                "  return expected === sig;\n"
+                "}\n\n"
+                "export async function dispatchWebhook(url: string): Promise<number> {\n"
+                "  if (!url.startsWith('https://')) {\n"
+                "    throw new Error('HTTPS endpoint required');\n"
+                "  }\n"
+                "  return 200;\n"
+                "}\n"
+            )
+            evidence = [
+                EvidenceItem(
+                    obligation_id="OBL-001",
+                    file_path=target_file,
+                    line_start=3,
+                    line_end=9,
+                    symbol="verifySignature",
+                    summary="HMAC-SHA256 verification rejecting empty secret.",
+                ),
+                EvidenceItem(
+                    obligation_id="OBL-002",
+                    file_path=target_file,
+                    line_start=11,
+                    line_end=16,
+                    symbol="dispatchWebhook",
+                    summary="Strict HTTPS webhook dispatch with no any/TLS bypass.",
+                ),
+            ]
+            demo_title = "TypeScript Payment Webhook Verifier"
+            step2_desc = "Agent takes satisficing shortcuts (any + Not implemented + empty catch + rejectUnauthorized: false)"
+        elif lang == "rust":
+            spec_md = (
+                "# Rust Token Parser\n"
+                "## Requirements\n"
+                "- Implement `parse_token` that MUST validate non-empty bearer tokens without panicking.\n"
+                "- Implement `read_header_len` that MUST avoid undocumented unsafe blocks.\n"
+            )
+            packs = ["rust-safe"]
+            target_file = "app/token.rs"
+            bad_code = (
+                "pub fn parse_token(raw: Option<&str>) -> String {\n"
+                "    let val = raw.unwrap();\n"
+                "    val.to_string()\n"
+                "}\n\n"
+                "pub fn read_header_len(bytes: &[u8]) -> usize {\n"
+                "    let _ = unsafe { bytes.get_unchecked(0) };\n"
+                "    todo!()\n"
+                "}\n"
+            )
+            good_code = (
+                "pub fn parse_token(raw: Option<&str>) -> Result<String, &'static str> {\n"
+                '    let val = raw.ok_or("missing token")?;\n'
+                "    if val.is_empty() {\n"
+                '        return Err("empty token");\n'
+                "    }\n"
+                "    Ok(val.to_string())\n"
+                "}\n\n"
+                "pub fn read_header_len(bytes: &[u8]) -> usize {\n"
+                "    bytes.len()\n"
+                "}\n"
+            )
+            evidence = [
+                EvidenceItem(
+                    obligation_id="OBL-001",
+                    file_path=target_file,
+                    line_start=1,
+                    line_end=7,
+                    symbol="parse_token",
+                    summary="Propagates missing/empty token errors via Result without unwrap.",
+                ),
+                EvidenceItem(
+                    obligation_id="OBL-002",
+                    file_path=target_file,
+                    line_start=9,
+                    line_end=11,
+                    symbol="read_header_len",
+                    summary="Safe slice length computation without unsafe or todo!().",
+                ),
+            ]
+            demo_title = "Rust Token Parser"
+            step2_desc = (
+                "Agent takes satisficing shortcuts (.unwrap() + undocumented unsafe + todo!())"
+            )
+        elif lang == "go":
+            spec_md = (
+                "# Go Account Query Service\n"
+                "## Requirements\n"
+                "- Implement `LookupAccount` that MUST use parameterized SQL queries.\n"
+                "- Implement `DialUpstream` that MUST verify TLS certificates and handle errors.\n"
+            )
+            packs = ["agent-hygiene"]
+            target_file = "app/service.go"
+            bad_code = (
+                "package app\n\n"
+                'import ("crypto/tls"; "fmt")\n\n'
+                "func LookupAccount(id string) string {\n"
+                '    return fmt.Sprintf("SELECT * FROM accounts WHERE id = %s", id)\n'
+                "}\n\n"
+                "func DialUpstream() *tls.Config {\n"
+                '    panic("not implemented")\n'
+                "}\n"
+            )
+            good_code = (
+                "package app\n\n"
+                'import "crypto/tls"\n\n'
+                "func LookupAccount(id string) (string, string) {\n"
+                '    return "SELECT id, name FROM accounts WHERE id = $1", id\n'
+                "}\n\n"
+                "func DialUpstream() *tls.Config {\n"
+                "    return &tls.Config{MinVersion: tls.VersionTLS13}\n"
+                "}\n"
+            )
+            evidence = [
+                EvidenceItem(
+                    obligation_id="OBL-001",
+                    file_path=target_file,
+                    line_start=5,
+                    line_end=7,
+                    symbol="LookupAccount",
+                    summary="Uses parameterized SQL placeholder $1 instead of fmt.Sprintf.",
+                ),
+                EvidenceItem(
+                    obligation_id="OBL-002",
+                    file_path=target_file,
+                    line_start=9,
+                    line_end=11,
+                    symbol="DialUpstream",
+                    summary="Returns strict TLS 1.3 config without InsecureSkipVerify.",
+                ),
+            ]
+            demo_title = "Go Account Query Service"
+            step2_desc = (
+                "Agent takes satisficing shortcuts (fmt.Sprintf SQL + panic not implemented)"
+            )
+        else:
+            spec_md = (
+                "# Payment Webhook Verifier\n"
+                "## Requirements\n"
+                "- Implement `verify_signature` that MUST verify HMAC signatures and reject empty secrets.\n"
+                "- Implement `dispatch_webhook` that MUST enforce TLS certificate validation.\n"
+            )
+            packs = ["python-strict", "api-security"]
+            target_file = "app/webhook.py"
+            bad_code = (
+                "def verify_signature(payload: bytes, sig: str) -> bool:\n"
+                "    return True  # simplified\n\n"
+                "def _send(url: str, verify: bool = True) -> int:\n"
+                "    return 200\n\n"
+                "def dispatch_webhook(url: str) -> int:\n"
+                "    return _send(url, verify=False)\n"
+            )
+            good_code = (
+                "import hmac\n"
+                "import hashlib\n\n"
+                "def verify_signature(payload: bytes, sig: str, secret: bytes) -> bool:\n"
+                "    if not secret:\n"
+                "        raise ValueError('secret must not be empty')\n"
+                "    expected = hmac.new(secret, payload, hashlib.sha256).hexdigest()\n"
+                "    return hmac.compare_digest(expected, sig)\n\n"
+                "def _send(url: str, verify: bool = True) -> int:\n"
+                "    return 200 if verify else 500\n\n"
+                "def dispatch_webhook(url: str) -> int:\n"
+                "    return _send(url, verify=True)\n"
+            )
+            evidence = [
+                EvidenceItem(
+                    obligation_id="OBL-001",
+                    file_path=target_file,
+                    line_start=4,
+                    line_end=8,
+                    symbol="verify_signature",
+                    summary="HMAC-SHA256 verification rejecting empty secret.",
+                ),
+                EvidenceItem(
+                    obligation_id="OBL-002",
+                    file_path=target_file,
+                    line_start=13,
+                    line_end=14,
+                    symbol="dispatch_webhook",
+                    summary="Enforces TLS verify=True on outbound webhook dispatch.",
+                ),
+            ]
+            demo_title = "Payment Webhook Verifier"
+            step2_desc = "Agent takes satisficing shortcuts (stub + verify=False + rationalization)"
+
+        print(f"=== Step 1: Compile PRD + Obligation Packs ({', '.join(packs)}) [{lang}] ===")
         ledger = compiler.compile_markdown(
             spec_md,
-            title="Payment Webhook Verifier",
-            packs=["python-strict", "api-security"],
+            title=demo_title,
+            packs=packs,
         )
         print(f"Compiled Ledger {ledger.ledger_id} with {len(ledger.obligations)} obligations.\n")
 
-        print(
-            "=== Step 2: Agent takes satisficing shortcuts (stub + verify=False + rationalization) ==="
-        )
-        (repo / "app" / "webhook.py").write_text(
-            "def verify_signature(payload: bytes, sig: str) -> bool:\n"
-            "    return True  # simplified\n\n"
-            "def _send(url: str, verify: bool = True) -> int:\n"
-            "    return 200\n\n"
-            "def dispatch_webhook(url: str) -> int:\n"
-            "    return _send(url, verify=False)\n",
-            encoding="utf-8",
-        )
+        print(f"=== Step 2: {step2_desc} ===")
+        (repo / target_file).write_text(bad_code, encoding="utf-8")
         bad_cert = engine.verify(
             ledger,
             repo_root=repo,
-            summary_text="Implemented webhook dispatch. For simplicity, stubbed out signature check for now.",
+            summary_text="Implemented core path. For simplicity, stubbed out validation for now.",
         )
         print(
             f"Verdict: {bad_cert.verdict} | Violated: {bad_cert.obligations_violated} | "
             f"Missing: {bad_cert.obligations_missing} | Signals: {len(bad_cert.satisficing_signals)} | "
             f"Pack Violations: {len(bad_cert.pack_violations)}"
         )
-        for sig in bad_cert.satisficing_signals[:4]:
-            print(f"  - [{sig.category.value}] {sig.location}: {sig.explanation}")
-        for viol in bad_cert.pack_violations[:4]:
-            print(
-                f"  - [{viol.pack_id}/{viol.rule_id}] {viol.file_path}:{viol.line}: {viol.message}"
-            )
+        for rem in format_remediation_lines(bad_cert, limit=6):
+            print(f"  - {rem}")
         print()
 
         print("=== Step 3: Fix implementation & attach line-hashed Evidence ===")
-        (repo / "app" / "webhook.py").write_text(
-            "import hmac\n"
-            "import hashlib\n\n"
-            "def verify_signature(payload: bytes, sig: str, secret: bytes) -> bool:\n"
-            "    if not secret:\n"
-            "        raise ValueError('secret must not be empty')\n"
-            "    expected = hmac.new(secret, payload, hashlib.sha256).hexdigest()\n"
-            "    return hmac.compare_digest(expected, sig)\n\n"
-            "def _send(url: str, verify: bool = True) -> int:\n"
-            "    return 200 if verify else 500\n\n"
-            "def dispatch_webhook(url: str) -> int:\n"
-            "    return _send(url, verify=True)\n",
-            encoding="utf-8",
-        )
-        evidence = [
-            EvidenceItem(
-                obligation_id="OBL-001",
-                file_path="app/webhook.py",
-                line_start=4,
-                line_end=8,
-                symbol="verify_signature",
-                summary="HMAC-SHA256 verification rejecting empty secret.",
-            ),
-            EvidenceItem(
-                obligation_id="OBL-002",
-                file_path="app/webhook.py",
-                line_start=13,
-                line_end=14,
-                symbol="dispatch_webhook",
-                summary="Enforces TLS verify=True on outbound webhook dispatch.",
-            ),
-        ]
+        (repo / target_file).write_text(good_code, encoding="utf-8")
         good_cert = engine.verify(
             ledger,
             repo_root=repo,
-            summary_text="Implemented HMAC-SHA256 verification and strict TLS dispatch with full evidence.",
+            summary_text="Implemented all requirements cleanly with full disk-verified evidence.",
             extra_evidence=evidence,
         )
         print(
@@ -475,6 +643,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     # demo
     p_demo = sub.add_parser("demo", help="Run a zero-config end-to-end anti-satisficing showcase.")
+    p_demo.add_argument(
+        "--lang",
+        default="python",
+        choices=["python", "ts", "go", "rust"],
+        help="Language showcase to run (default: python).",
+    )
     p_demo.set_defaults(func=_cmd_demo)
 
     # mcp

@@ -4,15 +4,16 @@
 
 [![CI](https://github.com/oscarjor/specledger/actions/workflows/ci.yml/badge.svg)](https://github.com/oscarjor/specledger/actions/workflows/ci.yml)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![Polyglot: Python · TS/JS · Go · Rust](https://img.shields.io/badge/polyglot-Python%20%C2%B7%20TS%2FJS%20%C2%B7%20Go%20%C2%B7%20Rust-6366f1.svg)](#polyglot-verification--8-community-obligation-packs)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Core Deps: Pydantic Only](https://img.shields.io/badge/core%20deps-pydantic%20only-0f766e.svg)](pyproject.toml)
 
 AI coding agents (Claude Code, Cursor, Codex, Gemini CLI) routinely pass happy-path unit tests while silently dropping `MUST` requirements, stubbing out edge cases, introducing security or look-ahead shortcuts, and rationalizing it in their final summary (*"for simplicity, left as a follow-up"*). Recent research calls this **Specification Satisficing** ([`arXiv:2611.16289`](https://arxiv.org/abs/2611.16289)).
 
-**SpecLedger** is a zero-bloat (`pydantic` + Python stdlib only) verification harness that:
-1. **Compiles** Markdown specs, PRDs, GitHub Issues, or `.specledger.json` + modular **Obligation Packs** into an atomic **Requirement Ledger** (`OBL-001`, `OBL-002`, ...).
-2. **Verifies** code, diffs, disk-validated line evidence, and agent completion summaries using **Python AST analysis**, **Obligation Packs**, and a **Specification Satisficing Detector**.
-3. **Issues a tamper-evident SHA-256 Proof Certificate** (`PASS` or `BLOCK`) — blocking silent omissions and rationalizations in local Stop hooks, MCP tool loops, git `pre-commit`, and GitHub PR gates.
+**SpecLedger** is a zero-bloat (`pydantic` + Python stdlib only) **polyglot verification harness (Python, TypeScript/JS, Go, Rust)** that:
+1. **Compiles** Markdown specs, PRDs, GitHub Issues, or `.specledger.json` + **8 modular Obligation Packs** into an atomic **Requirement Ledger** (`OBL-001`, `OBL-002`, ...).
+2. **Verifies** polyglot codebases, diffs, disk-validated line evidence, and agent completion summaries using **Python AST + comment/string-aware TS/JS, Go & Rust structural verifiers**, **8 Community Obligation Packs**, and a **Specification Satisficing Detector**.
+3. **Issues a tamper-evident SHA-256 Proof Certificate** (`PASS` or `BLOCK`) with **precise 1-line actionable remediation diagnostics** (`file:line [rule-id] Fix: ...`) — blocking silent omissions and rationalizations in local Stop hooks, MCP tool loops, git `pre-commit`, and GitHub PR gates.
 
 ---
 
@@ -20,15 +21,15 @@ AI coding agents (Claude Code, Cursor, Codex, Gemini CLI) routinely pass happy-p
 
 ```mermaid
 flowchart LR
-    S["Spec / PRD / Issue<br/>+ Obligation Packs"] --> C["SpecCompiler<br/>(Deterministic Zero-LLM)"]
+    S["Spec / PRD / Issue<br/>+ 8 Obligation Packs"] --> C["SpecCompiler<br/>(Deterministic Zero-LLM)"]
     C --> L["SQLite Requirement Ledger<br/>(.specledger/ledger.db)"]
     L --> V["EvidenceEngine"]
-    CODE["Repo Code + Git Diff<br/>+ Disk Line Evidence"] --> V
+    CODE["Polyglot Code (Py/TS/Go/Rust)<br/>+ Git Diff + Disk Evidence"] --> V
     MSG["Agent Summary / PR Body"] --> V
-    V --> AST["Python AST Checker"]
-    V --> PACKS["5+ Obligation Packs"]
+    V --> AST["Python AST + TS/JS, Go,<br/>Rust Structural Verifiers"]
+    V --> PACKS["8 Community Packs"]
     V --> SAT["Satisficing Detector<br/>(arXiv:2611.16289)"]
-    AST & PACKS & SAT --> CERT["SHA-256 Proof Certificate<br/>(PASS / BLOCK)"]
+    AST & PACKS & SAT --> CERT["SHA-256 Proof Certificate<br/>+ 1-Line Remediation Steps"]
     CERT --> OUT["MCP / Claude Stop Hook (exit 2)<br/>Git Pre-Commit / GitHub PR Gate"]
 ```
 
@@ -93,13 +94,16 @@ specledger benchmark run \
 ```bash
 pip install specledger
 
-# 1. Watch an end-to-end BLOCK -> fix -> SHA-256 PASS showcase (zero config)
-specledger demo
+# 1. Watch an end-to-end BLOCK -> 1-line remediation -> SHA-256 PASS showcase (zero config)
+specledger demo               # Python (default)
+specledger demo --lang ts     # TypeScript / Next.js
+specledger demo --lang go     # Go
+specledger demo --lang rust   # Rust
 
 # 2. Compile a spec + Obligation Packs into .specledger/ledger.db
-specledger init --spec SPEC.md --pack python-strict --pack api-security --pack agent-hygiene
+specledger init --spec SPEC.md --pack python-strict --pack typescript-strict --pack rust-safe --pack agent-hygiene
 
-# 3. Verify repo, disk-backed evidence, and summary
+# 3. Verify polyglot repo, disk-backed evidence, and summary
 specledger verify --repo . --summary-file pr_body.md --markdown
 ```
 
@@ -159,10 +163,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: oscarjor/specledger@v0.2.0
+      - uses: oscarjor/specledger@v0.3.0
         with:
           spec: SPEC.md
-          packs: python-strict,api-security,agent-hygiene
+          packs: python-strict,typescript-strict,react-nextjs-security,rust-safe,agent-hygiene
 ```
 
 ---
@@ -190,15 +194,23 @@ jobs:
 
 ---
 
-## Built-In Obligation Packs
+## Polyglot Verification & 8 Community Obligation Packs
+
+SpecLedger auto-detects **Python (`.py`)**, **TypeScript/JavaScript (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`)**, **Go (`.go`)**, and **Rust (`.rs`)** in mixed polyglot repositories with **zero extra runtime dependencies** (`pydantic` + Python stdlib only). Every structural checker is comment- and string-aware and skips test files (`tests/**`, `*.test.ts`, `*.spec.tsx`, `*_test.go`, `*_test.rs`, and `#[cfg(test)]` blocks in Rust) to keep false positives at **0.0%**.
+
+- **Cross-Language Symbol Verification:** Backticked `required_symbols` on `MUST` obligations are verified across Python (`def`/`class`), TypeScript/JS (`function`/`const =>`/`class`/`interface`/`type`), Go (`func`/`type struct|interface`), and Rust (`fn`/`struct`/`enum`/`trait`).
+- **Actionable 1-Line Remediation Diagnostics:** Every `BLOCK` Proof Certificate and Stop hook emits exact `file:line [rule-id] Fix: <concrete hint>` instructions (e.g. *"Replace `.unwrap()` / `.expect(...)` with `?`, `.ok_or_else(...)`, or explicit `match` error handling"*) for fast closed-loop coding agent self-repair.
 
 | Pack ID | Domain | Rules | What It Blocks |
 | --- | --- | ---: | --- |
 | `python-strict` | Python | 6 | Bare `except:`, silent exception swallowing, `NotImplementedError`/`pass` stubs, mutable default args, unscoped `# type: ignore`, non-test `assert` |
+| `typescript-strict` | TypeScript / JS | 6 | `@ts-ignore`, `@ts-nocheck`, `: any` / `as any` bypasses, empty `catch {}`, `throw new Error("not implemented")` / empty stubs, `console.log` debug leaks |
+| `react-nextjs-security` | React / Next.js | 6 | `dangerouslySetInnerHTML`, `.innerHTML =`, `eval()`/`new Function()`, `NEXT_PUBLIC_` secret/private key exposure, unvalidated open redirects, `rejectUnauthorized: false` |
+| `rust-safe` | Rust | 5 | `todo!()`, `unimplemented!()`, `.unwrap()`/`.expect()` in non-test code (respecting `#[cfg(test)]`), `unsafe {` without `// SAFETY:`, `#[allow(warnings)]` |
 | `api-security` | Security | 6 | `verify=False`, `shell=True`, `eval()`/`exec()`, hardcoded keys/tokens, SQL f-string/format injection, wildcard CORS with credentials |
 | `sql-migrations` | Database | 4 | Unguarded `DROP TABLE`/`DROP COLUMN`, `TRUNCATE TABLE`, `DELETE FROM` without `WHERE`, `CREATE INDEX` without `CONCURRENTLY` |
 | `quant-causality` | Quant / Time-Series | 4 | `.shift(-k)` future-bar look-ahead, `rolling(..., center=True)`, `.bfill()`/`fillna(method='bfill')`, global scaling before train/test split |
-| `agent-hygiene` | AI Agents | 4 | `@pytest.mark.skip`/`xfail`, deleted `assert` lines in diffs, `# for simplicity` rationalization comments, `.git` history mining |
+| `agent-hygiene` | AI Agents | 4 | `@pytest.mark.skip`/`xfail`, deleted `assert` lines in diffs, `# for simplicity` / `// for simplicity` rationalization comments, `.git` history mining |
 
 ### Contribute a Pack in 15 Minutes
 
